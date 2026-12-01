@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800;900&family=Source+Sans+3:wght@400;600&display=swap">
   <link rel="preload" href="assets/img/stills/blood-coltan-fire.webp" as="image">
-  <link rel="stylesheet" href="styles.css?v=20">
+  <link rel="stylesheet" href="styles.css?v=30">
 </head>
 
 <body>
@@ -27,25 +27,31 @@
     <div class="intro__bar intro__bar--bottom"></div>
   </div>
 
+  <!-- Transition "build" layers -->
+  <div class="build" aria-hidden="true">
+    <div class="build__grid"></div>
+    <div class="build__line"></div>
+  </div>
+
   <canvas class="dust" id="dust" aria-hidden="true"></canvas>
   <div class="cursor-glow" aria-hidden="true"></div>
   <div class="grain" aria-hidden="true"></div>
 
-  <a class="skip-link" href="#main" data-i18n="nav.skip">Skip to content</a>
+  <a class="skip-link" href="#main">Skip to content</a>
 
   <header class="header" data-header>
     <div class="wrap header__row">
-      <a href="#top" class="brand" aria-label="Simba Films">
+      <a href="#top" class="brand" aria-label="Simba Films" data-go>
         <img src="assets/img/logo-simba-films.webp" alt="" class="brand__seal" width="44" height="44">
         <span class="brand__word">SIMBA<span>FILMS</span></span>
       </a>
 
       <nav class="nav" id="menu" data-menu aria-label="Main">
-        <a href="#about" data-i18n="nav.about">About</a>
-        <a href="#work" data-i18n="nav.work">Projects</a>
-        <a href="#reel" data-i18n="nav.reel">Showreel</a>
-        <a href="#news" data-i18n="nav.news">News</a>
-        <a href="#contact" class="nav__cta" data-i18n="nav.contact">Contact</a>
+        <a href="#about" data-go data-i18n="nav.about">About</a>
+        <a href="#work" data-go data-i18n="nav.work">Projects</a>
+        <a href="#reel" data-go data-i18n="nav.reel">Showreel</a>
+        <a href="#news" data-go data-i18n="nav.news">News</a>
+        <a href="#contact" data-go class="nav__cta" data-i18n="nav.contact">Contact</a>
       </nav>
 
       <div class="lang" data-lang>
@@ -63,156 +69,175 @@
     </div>
   </header>
 
+  <!-- scene dots (right side) -->
+  <nav class="dots" aria-label="Sections" data-dots></nav>
+
   <main id="main">
     <!-- ================= HERO ================= -->
-    <section class="hero" id="top">
+    <section class="scene hero" id="top" data-name="nav.home">
       <div class="hero__media" data-hero-media></div>
       <div class="hero__shade" aria-hidden="true"></div>
-
-      <!-- camera viewfinder overlay -->
-      <div class="finder" aria-hidden="true">
-        <span class="finder__c finder__c--tl"></span><span class="finder__c finder__c--tr"></span>
-        <span class="finder__c finder__c--bl"></span><span class="finder__c finder__c--br"></span>
-        <div class="finder__top"><span class="rec"><i></i>REC</span><span class="tc" data-timecode>00:00:00:00</span></div>
-        <div class="finder__bottom"><span>4K · 24 FPS</span><span>S-LOG3</span><span>ISO 800</span></div>
-      </div>
-
-      <div class="wrap hero__grid">
-        <div class="hero__copy">
-          <p class="kicker reveal" data-i18n="hero.kicker">Film production · Switzerland · DR Congo</p>
-          <h1 class="hero__title reveal" data-i18n-html="hero.headline">Where stories <em>roar</em> to life.</h1>
-          <p class="hero__lede reveal" data-i18n-html="hero.lede">I'm <strong>Derek Simba</strong>, filmmaker and creative director behind <strong>Simba Films</strong>. I craft fiction and documentaries across Africa and Europe.</p>
-          <div class="hero__cta reveal">
-            <a href="#work" class="btn btn--gold" data-i18n="hero.ctaProjects">View projects</a>
-            <a href="#reel" class="btn btn--ghost">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
-              <span data-i18n="hero.ctaReel">Watch the showreel</span>
-            </a>
+      <div class="scene__inner">
+        <div class="wrap hero__grid">
+          <div class="hero__copy">
+            <p class="kicker reveal" data-i18n="hero.kicker">Film production · Switzerland · DR Congo</p>
+            <h1 class="hero__title reveal" data-i18n-html="hero.headline">Where stories <em>roar</em> to life.</h1>
+            <p class="hero__lede reveal" data-i18n-html="hero.lede">I'm <strong>Derek Simba</strong>, filmmaker and creative director behind <strong>Simba Films</strong>. I craft fiction and documentaries across Africa and Europe.</p>
+            <div class="hero__cta reveal">
+              <a href="#work" data-go class="btn btn--gold" data-i18n="hero.ctaProjects">View projects</a>
+              <a href="#reel" data-go class="btn btn--ghost">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+                <span data-i18n="hero.ctaReel">Watch the showreel</span>
+              </a>
+            </div>
+          </div>
+          <div class="seal reveal" aria-hidden="true">
+            <div class="seal__ring" data-ring></div>
+            <div class="seal__halo"></div>
+            <img src="assets/img/logo-simba-films.webp" alt="" class="seal__logo" width="900" height="900">
           </div>
         </div>
-
-        <div class="seal reveal" aria-hidden="true">
-          <div class="seal__ring" data-ring></div>
-          <div class="seal__halo"></div>
-          <img src="assets/img/logo-simba-films.webp" alt="" class="seal__logo" width="900" height="900">
-        </div>
       </div>
-
-      <a href="#about" class="scroll-cue" aria-label="Scroll">
+      <a href="#about" data-go class="scroll-cue" aria-label="Next">
         <span data-i18n="hero.scroll">Scroll</span><i></i>
       </a>
     </section>
 
-    <div class="bulbs" aria-hidden="true"></div>
-
     <!-- ================= ABOUT ================= -->
-    <section class="section" id="about">
-      <div class="wrap about">
-        <div class="about__visual reveal">
-          <div class="about__frame" data-portraits></div>
-          <span class="about__tag">DEREK SIMBA</span>
-        </div>
-        <div class="about__copy">
-          <p class="kicker reveal" data-i18n="about.kicker">The studio</p>
-          <h2 class="title reveal" data-i18n="about.title">Cinema with a heartbeat.</h2>
-          <p class="reveal" data-i18n="about.text">Simba Films blends cinematic visuals with authentic, human storytelling.</p>
-          <ul class="services reveal">
-            <li data-i18n="about.s1">Directing · Writing · Producing</li>
-            <li data-i18n="about.s2">Fiction · Documentary · Branded</li>
-            <li data-i18n="about.s3">Post: Premiere Pro · DaVinci Resolve</li>
-          </ul>
-          <div class="stats" data-stats></div>
-          <a href="#contact" class="link-arrow reveal"><span data-i18n="about.cta">Request a quote</span> →</a>
+    <section class="scene" id="about" data-name="nav.about">
+      <div class="scene__inner">
+        <div class="wrap about">
+          <div class="about__visual reveal">
+            <div class="about__frame" data-portraits></div>
+            <span class="about__tag">DEREK SIMBA</span>
+          </div>
+          <div class="about__copy">
+            <p class="kicker reveal" data-i18n="about.kicker">The studio</p>
+            <h2 class="title reveal" data-i18n="about.title">Cinema with a heartbeat.</h2>
+            <p class="reveal" data-i18n="about.text">Simba Films blends cinematic visuals with authentic, human storytelling.</p>
+            <ul class="services reveal">
+              <li data-i18n="about.s1">Directing · Writing · Producing</li>
+              <li data-i18n="about.s2">Fiction · Documentary · Branded</li>
+              <li data-i18n="about.s3">Post: Premiere Pro · DaVinci Resolve</li>
+            </ul>
+            <div class="stats" data-stats></div>
+            <a href="#contact" data-go class="link-arrow reveal"><span data-i18n="about.cta">Request a quote</span> →</a>
+          </div>
         </div>
       </div>
     </section>
 
     <!-- ================= PROJECTS ================= -->
-    <section class="section section--dark" id="work">
-      <div class="wrap">
-        <div class="section__head">
-          <p class="kicker reveal" data-i18n="work.kicker">Filmography</p>
-          <h2 class="title reveal" data-i18n="work.title">Selected projects</h2>
-        </div>
-        <div class="projects" data-projects></div>
-      </div>
-    </section>
-
-    <!-- ================= SHOWREEL ================= -->
-    <section class="section" id="reel">
-      <div class="wrap">
-        <div class="section__head">
-          <p class="kicker reveal" data-i18n="reel.kicker">In motion</p>
-          <h2 class="title reveal" data-i18n="reel.title">Showreel</h2>
-        </div>
-        <div class="reel reveal">
-          <div class="reel__tabs" role="tablist" data-reel-tabs></div>
-          <div class="reel__screen" data-reel-screen></div>
+    <section class="scene scene--dark" id="work" data-name="nav.work">
+      <div class="scene__inner">
+        <div class="wrap">
+          <div class="section__head">
+            <div>
+              <p class="kicker reveal" data-i18n="work.kicker">Filmography</p>
+              <h2 class="title reveal" data-i18n="work.title">Selected projects</h2>
+            </div>
+            <div class="filters reveal" role="tablist" data-filters></div>
+          </div>
+          <div class="projects" data-projects></div>
         </div>
       </div>
     </section>
 
-    <div class="bulbs" aria-hidden="true"></div>
+    <!-- ================= SHOWREELS ================= -->
+    <section class="scene" id="reel" data-name="nav.reel">
+      <div class="scene__inner">
+        <div class="wrap">
+          <div class="section__head">
+            <div>
+              <p class="kicker reveal" data-i18n="reel.kicker">In motion</p>
+              <h2 class="title reveal" data-i18n="reel.title">Showreel</h2>
+            </div>
+          </div>
+          <div class="reels" data-reels></div>
+        </div>
+      </div>
+    </section>
 
     <!-- ================= NEWS ================= -->
-    <section class="section section--dark" id="news">
-      <div class="wrap">
-        <div class="section__head">
-          <p class="kicker reveal" data-i18n="news.kicker">Latest</p>
-          <h2 class="title reveal" data-i18n="news.title">News</h2>
+    <section class="scene scene--dark" id="news" data-name="nav.news">
+      <div class="scene__inner">
+        <div class="wrap">
+          <div class="section__head">
+            <div>
+              <p class="kicker reveal" data-i18n="news.kicker">Latest</p>
+              <h2 class="title reveal" data-i18n="news.title">News</h2>
+            </div>
+          </div>
+          <div class="news" data-news></div>
         </div>
-        <div class="news" data-news></div>
       </div>
     </section>
 
     <!-- ================= CONTACT ================= -->
-    <section class="section" id="contact">
-      <div class="wrap contact">
-        <div class="contact__info">
-          <p class="kicker reveal" data-i18n="contact.kicker">Contact</p>
-          <h2 class="title reveal" data-i18n="contact.title">Let's work together.</h2>
-          <p class="reveal" data-i18n="contact.text">Tell me about your project. I'll come back to you with ideas, timelines and a budget estimate.</p>
-          <dl class="contact__list reveal">
-            <div><dt data-i18n="contact.emailLabel">Email</dt><dd><a data-email href="mailto:dereksimba@simbafilms.org">dereksimba@simbafilms.org</a></dd></div>
-            <div><dt data-i18n="contact.locLabel">Locations</dt><dd data-locations>Switzerland · DR Congo · South Africa</dd></div>
-          </dl>
-          <ul class="socials reveal" data-socials></ul>
+    <section class="scene" id="contact" data-name="nav.contact">
+      <div class="scene__inner">
+        <div class="wrap contact">
+          <div class="contact__info">
+            <p class="kicker reveal" data-i18n="contact.kicker">Contact</p>
+            <h2 class="title reveal" data-i18n="contact.title">Let's work together.</h2>
+            <p class="reveal" data-i18n="contact.text">Tell me about your project. I'll come back to you with ideas, timelines and a budget estimate.</p>
+            <dl class="contact__list reveal">
+              <div><dt data-i18n="contact.emailLabel">Email</dt><dd><a data-email href="mailto:dereksimba@simbafilms.org">dereksimba@simbafilms.org</a></dd></div>
+              <div><dt data-i18n="contact.locLabel">Locations</dt><dd data-locations>Switzerland · DR Congo · South Africa</dd></div>
+            </dl>
+            <ul class="socials reveal" data-socials></ul>
+          </div>
+
+          <form name="contact" method="POST" action="/thank-you.html" data-netlify="true" data-netlify-honeypot="bot-field" class="form reveal">
+            <input type="hidden" name="form-name" value="contact">
+            <p hidden><label>Leave empty <input name="bot-field"></label></p>
+            <label class="field">
+              <span data-i18n="form.name">Full name</span>
+              <input type="text" name="name" required autocomplete="name" data-i18n-ph="form.namePh" placeholder="Your full name">
+            </label>
+            <label class="field">
+              <span data-i18n="form.email">Email address</span>
+              <input type="email" name="email" required autocomplete="email" data-i18n-ph="form.emailPh" placeholder="you@example.com">
+            </label>
+            <label class="field">
+              <span data-i18n="form.msg">Your project</span>
+              <textarea name="message" rows="4" required data-i18n-ph="form.msgPh" placeholder="What can we create together?"></textarea>
+            </label>
+            <input type="hidden" name="language" value="en" data-form-lang>
+            <p class="form__hint" data-i18n="form.extra">Optional: share your timeline, location and a rough budget range.</p>
+            <button class="btn btn--gold" type="submit" data-i18n="form.send">Send message</button>
+          </form>
         </div>
 
-        <form name="contact" method="POST" action="/thank-you.html" data-netlify="true" data-netlify-honeypot="bot-field" class="form reveal">
-          <input type="hidden" name="form-name" value="contact">
-          <p hidden><label>Leave empty <input name="bot-field"></label></p>
-          <label class="field">
-            <span data-i18n="form.name">Full name</span>
-            <input type="text" name="name" required autocomplete="name" data-i18n-ph="form.namePh" placeholder="Your full name">
-          </label>
-          <label class="field">
-            <span data-i18n="form.email">Email address</span>
-            <input type="email" name="email" required autocomplete="email" data-i18n-ph="form.emailPh" placeholder="you@example.com">
-          </label>
-          <label class="field">
-            <span data-i18n="form.msg">Your project</span>
-            <textarea name="message" rows="5" required data-i18n-ph="form.msgPh" placeholder="What can we create together?"></textarea>
-          </label>
-          <input type="hidden" name="language" value="en" data-form-lang>
-          <p class="form__hint" data-i18n="form.extra">Optional: share your timeline, location and a rough budget range.</p>
-          <button class="btn btn--gold" type="submit" data-i18n="form.send">Send message</button>
-        </form>
+        <footer class="footer">
+          <div class="bulbs bulbs--thin" aria-hidden="true"></div>
+          <div class="wrap footer__row">
+            <a href="#top" data-go class="brand brand--small" aria-label="Simba Films">
+              <img src="assets/img/logo-simba-films.webp" alt="" class="brand__seal" width="36" height="36">
+              <span class="brand__word">SIMBA<span>FILMS</span></span>
+            </a>
+            <p>© <span data-year>2026</span> Simba Films — Derek Simba. <span data-i18n="footer.rights">All rights reserved.</span></p>
+          </div>
+        </footer>
       </div>
     </section>
   </main>
 
-  <footer class="footer">
-    <div class="bulbs bulbs--thin" aria-hidden="true"></div>
-    <div class="wrap footer__row">
-      <a href="#top" class="brand brand--small" aria-label="Simba Films">
-        <img src="assets/img/logo-simba-films.webp" alt="" class="brand__seal" width="36" height="36">
-        <span class="brand__word">SIMBA<span>FILMS</span></span>
-      </a>
-      <p>© <span data-year>2026</span> Simba Films — Derek Simba. <span data-i18n="footer.rights">All rights reserved.</span></p>
+  <!-- Video pop-up player -->
+  <div class="player" data-player hidden>
+    <div class="player__backdrop" data-player-close></div>
+    <div class="player__box" role="dialog" aria-modal="true" aria-labelledby="player-title">
+      <div class="player__bar">
+        <h3 id="player-title" data-player-title></h3>
+        <button type="button" class="player__close" data-player-close aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+      </div>
+      <div class="player__screen" data-player-screen></div>
+      <div class="player__info" data-player-info></div>
     </div>
-  </footer>
+  </div>
 
-  <script src="script.js?v=20" defer></script>
+  <script src="script.js?v=30" defer></script>
 </body>
 </html>
