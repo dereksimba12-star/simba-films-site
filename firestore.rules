@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Simba Films team: a person is on the team if team/{their uid} exists
+    function isTeam() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/team/$(request.auth.uid));
+    }
+    function isOwner() {
+      return isTeam()
+        && get(/databases/$(database)/documents/team/$(request.auth.uid)).data.role == 'owner';
+    }
+
+    // Public website content: everyone can read, only the team can change
+    match /settings/{doc} { allow read: if true; allow write: if isTeam(); }
+    match /texts/{lang}   { allow read: if true; allow write: if isTeam(); }
+    match /projects/{id}  { allow read: if true; allow write: if isTeam(); }
+    match /reels/{id}     { allow read: if true; allow write: if isTeam(); }
+    match /news/{id}      { allow read: if true; allow write: if isTeam(); }
+
+    // Team list: team members can see it, only the owner can add or remove people
+    match /team/{uid} {
+      allow read: if isTeam();
+      allow write: if isOwner();
+    }
+
+    // Everything else stays private
+    match /{document=**} { allow read, write: if false; }
+  }
+}

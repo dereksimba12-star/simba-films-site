@@ -75,16 +75,92 @@
     return { type: 'link', label: 'Link', url: u, thumb: '' };
   }
 
+
+  /* =========================================================
+     FIREBASE — all website content lives in Firestore
+     settings/site · texts/{en,ln,sw,fr} · projects · reels · news
+     ========================================================= */
+  const FIREBASE = { projectId: 'simba-films-8ce48', apiKey: 'AIzaSyDEOMcvIohuR8pTVw3NArXsJeflZd6VxWM' };
+  const FS = `https://firestore.googleapis.com/v1/projects/${FIREBASE.projectId}/databases/(default)/documents`;
+
+  function fsValue(v) {
+    if (!v || typeof v !== 'object') return null;
+    if ('stringValue' in v) return v.stringValue;
+    if ('integerValue' in v) return Number(v.integerValue);
+    if ('doubleValue' in v) return v.doubleValue;
+    if ('booleanValue' in v) return v.booleanValue;
+    if ('timestampValue' in v) return v.timestampValue;
+    if ('nullValue' in v) return null;
+    if ('arrayValue' in v) return (v.arrayValue.values || []).map(fsValue);
+    if ('mapValue' in v) return fsFields(v.mapValue.fields || {});
+    return null;
+  }
+  function fsFields(f) { const o = {}; for (const k in f) o[k] = fsValue(f[k]); return o; }
+
+  async function fsGet(path) {
+    const r = await fetch(`${FS}/${path}?key=${FIREBASE.apiKey}`);
+    if (!r.ok) throw new Error(path + ' ' + r.status);
+    return fsFields((await r.json()).fields || {});
+  }
+  async function fsList(col) {
+    const r = await fetch(`${FS}/${col}?pageSize=300&key=${FIREBASE.apiKey}`);
+    if (!r.ok) throw new Error(col + ' ' + r.status);
+    const data = await r.json();
+    return (data.documents || []).map((d) => ({ id: d.name.split('/').pop(), ...fsFields(d.fields || {}) }));
+  }
+
+  async function loadFirebase() {
+    const timeout = new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 6000));
+    try {
+      const [settings, texts, projects, reels, news] = await Promise.race([
+        Promise.all([fsGet('settings/site'), fsList('texts'), fsList('projects'), fsList('reels'), fsList('news')]),
+        timeout
+      ]);
+      return { settings, texts, projects, reels, news };
+    } catch (e) {
+      console.warn('[Simba] Firebase not reachable, using the safety copy', e.message);
+      return null;
+    }
+  }
+
+  // Firebase values win; anything missing falls back to content/site.json
+  function mergeContent(local, cloud) {
+    const s = local ? JSON.parse(JSON.stringify(local)) : null;
+    if (!cloud) return s;
+    const out = s || { brand: {}, about: {}, i18n: {}, contact: {} };
+    const c = cloud.settings || {};
+    out.brand = out.brand || {};
+    if (c.brandName) out.brand.name = c.brandName;
+    if (c.logo) out.brand.logo = c.logo;
+    ['defaultLang', 'languages', 'hero', 'stats', 'socials', 'contact'].forEach((k) => { if (c[k] !== undefined && c[k] !== null) out[k] = c[k]; });
+    if (c.portraits) { out.about = out.about || {}; out.about.portraits = c.portraits; }
+    out.i18n = out.i18n || {};
+    (cloud.texts || []).forEach((doc) => {
+      const lang = doc.id; const dict = Object.assign({}, out.i18n[lang] || {});
+      Object.keys(doc).forEach((k) => { if (k !== 'id') dict[k.replace('_', '.')] = doc[k]; });
+      out.i18n[lang] = dict;
+    });
+    const shown = (list) => list.filter((x) => x.visible !== false);
+    const byOrder = (a, b) => (a.order ?? 999) - (b.order ?? 999);
+    out.projects = shown(cloud.projects || []).sort(byOrder);
+    out.reels = shown(cloud.reels || []).sort(byOrder);
+    out.news = shown(cloud.news || []);
+    return out;
+  }
+
   /* ---------- start ---------- */
   document.documentElement.classList.remove('no-js');
   init();
 
   async function init() {
-    try {
-      const res = await fetch(CONTENT_URL, { cache: 'no-store' });
-      site = await res.json();
-    } catch (e) {
-      console.error('[Simba] content could not load', e);
+    // 1) content/site.json = safety copy  2) Firebase = the real content (wins)
+    const [local, cloud] = await Promise.all([
+      fetch(CONTENT_URL, { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
+      loadFirebase()
+    ]);
+    site = mergeContent(local, cloud);
+    if (!site) {
+      console.error('[Simba] content could not load');
       document.body.classList.add('is-ready');
       $$('.reveal').forEach((el) => el.classList.add('is-in'));
       return;
