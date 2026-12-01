@@ -1,288 +1,356 @@
-// script.js — charge content/site.json et injecte le contenu (+ socials SVG inline, mailto, gallery top-level)
-(async () => {
-  const VERSION = Date.now(); // cache-busting simple
-  const JSON_URL = `content/site.json?v=${VERSION}`;
-
-  // Helpers
-  const get = (obj, path) => path.split('.').reduce((a, k) => (a ? a[k] : undefined), obj);
-  const qs  = (s, root = document) => root.querySelector(s);
-  const qsa = (s, root = document) => Array.from(root.querySelectorAll(s));
-
-  // ----- 1) Charger le JSON -----
-  let cfg;
-  try {
-    const res = await fetch(JSON_URL, { cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    cfg = await res.json();
-    console.log('[Simba] site.json chargé ✅', cfg);
-  } catch (err) {
-    console.error('❌ Impossible de charger content/site.json', err);
-    const main = qs('main');
-    if (main) {
-      const msg = document.createElement('div');
-      msg.style.padding = '1rem';
-      msg.style.background = '#fff6f6';
-      msg.style.border = '1px solid #f5c2c2';
-      msg.style.color = '#8a2b2b';
-      msg.style.margin = '1rem 0';
-      msg.textContent = '⚠️ Le contenu n’a pas pu être chargé (vérifie /content/site.json).';
-      main.prepend(msg);
-    }
-    return;
-  }
-
-  // ----- 2) data-cms / data-cms-text / data-cms-html -----
-  qsa('[data-cms]').forEach(el => {
-    const key = el.getAttribute('data-cms');
-    const val = get(cfg, key);
-    if (val) {
-      el.setAttribute('src', `${val}?v=${VERSION}`);
-      el.addEventListener('error', () => console.warn('❌ Image introuvable:', val));
-    }
-  });
-
-  qsa('[data-cms-text]').forEach(el => {
-    const key = el.getAttribute('data-cms-text');
-    const val = get(cfg, key);
-    if (typeof val === 'string') el.textContent = val;
-  });
-
-  qsa('[data-cms-html]').forEach(el => {
-    const key = el.getAttribute('data-cms-html');
-    const val = get(cfg, key);
-    if (typeof val === 'string') el.innerHTML = val;
-  });
-
-  // ----- 2.b) Email (injection unique + filet de sécurité) -----
-  (function injectEmail() {
-    const email = (get(cfg, 'contact.email') || 'dereksimba@simbafilms.org').trim();
-
-    // Lien principal par id #contactEmail (recommandé dans index.html)
-    const mainLink = qs('#contactEmail');
-    if (mainLink) {
-      mainLink.textContent = email;
-      mainLink.setAttribute('href', `mailto:${email}`);
-      mainLink.setAttribute('data-email', 'true');
-    }
-
-    // Cibles CMS texte
-    qsa('[data-cms-text="contact.email"]').forEach(el => { el.textContent = email; });
-
-    // Cibles CMS génériques
-    qsa('[data-cms="contact.email"]').forEach(el => {
-      if (el.tagName === 'A') {
-        el.textContent = email;
-        el.setAttribute('href', `mailto:${email}`);
-      } else {
-        el.textContent = email;
-      }
-    });
-
-    // Filet de sécurité : corriger d’anciens liens mailto si présents
-    qsa('a[href^="mailto:"]').forEach(a => {
-      const href = a.getAttribute('href') || '';
-      const txt  = (a.textContent || '').trim();
-      const txtHasAt = txt.includes('@') && txt !== email;
-      const hrefDiff = !href.includes(`mailto:${email}`);
-      if (txtHasAt) a.textContent = email;
-      if (hrefDiff) a.setAttribute('href', `mailto:${email}`);
-    });
-  })();
-
-  // ----- 3) Slideshow de fond -----
-  (function(){
-    const root = qs('[data-cms-list="backgrounds"]');
-    if (!root) return;
-    const arr = cfg.backgrounds;
-    if (!Array.isArray(arr)) return;
-    root.innerHTML = arr.map(i => `<img src="${i.src}?v=${VERSION}" alt="${i.alt||''}" loading="lazy">`).join('');
-  })();
-
-  // ----- 4) PROJETS -----
-  (function(){
-    const root = qs('[data-cms-list="projects"]');
-    if (!root) return;
-    const arr = cfg.projects;
-    if (!Array.isArray(arr)) return;
-    root.innerHTML = arr.map(p => `
-      <article class="card project reveal stagger">
-        <img class="parallax" data-speed="0.15" src="${p.image}?v=${VERSION}" alt="Visuel ${p.title}" loading="lazy" />
-        <div class="card__body">
-          ${p.watchUrl ? `<a href="${p.watchUrl}" class="btn btn--sm" target="_blank" rel="noopener">Watch</a>` : ''}
-          <h3>${p.title}</h3>
-          <p>${p.summary || ''}</p>
-          <ul class="tags">${(p.tags||[]).map(t=>`<li>${t}</li>`).join('')}</ul>
-          <div class="card__actions">
-            ${p.cta1 ? `<a href="${p.cta1.url||'#'}" class="btn btn--sm">${p.cta1.label||'More'}</a>` : ''}
-            ${p.cta2 ? `<a href="${p.cta2.url||'#'}" class="btn btn--sm btn--ghost">${p.cta2.label||'Details'}</a>` : ''}
-          </div>
-        </div>
-      </article>
-    `).join('');
-  })();
-
- // ----- 5) Socials (inline SVG + mailto) -----
+/* =========================================================
+   SIMBA FILMS — site script
+   Loads content/site.json, builds the page, handles the
+   4 languages (EN · LN · SW · FR) and the futurist effects.
+   ========================================================= */
 (() => {
-  const root = document.querySelector('[data-cms-list="socials"]');
-  if (!root) return;
+  'use strict';
 
-  const items = Array.isArray(cfg.socials) ? cfg.socials : [];
-  console.log('[Socials.cfg]', items);
+  const CONTENT_URL = 'content/site.json';
+  const LANG_KEY = 'simba-lang';
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const SVGS = {
-    email: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.25" y="4.5" width="19.5" height="15" rx="2.25" ry="2.25"/><path d="M3 6l9 6 9-6"/></g></svg>`,
-    instagram: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="12" cy="12" r="3.8"/><circle cx="17.3" cy="6.7" r="1.2" fill="currentColor"/></g></svg>`,
-    tiktok: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3v7.2c0 2.3-1.9 4.2-4.2 4.2A3.2 3.2 0 0 0 6.6 18c0 1.8 1.4 3.2 3.2 3.2 3.6 0 5.9-2.2 5.9-5.7V8.5a6.6 6.6 0 0 0 4.7 2V7.1a4.9 4.9 0 0 1-4.7-4.1H14Z" fill="currentColor"/></svg>`,
-    facebook: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 21v-7h2.3l.4-3h-2.7V9a1.2 1.2 0 0 1 1.4-1.3h1.3V5.1A14 14 0 0 0 14 5c-2.2 0-3.5 1.4-3.5 3.9V11H8v3h2.6v7h2.9Z" fill="currentColor"/></svg>`
+  let site = null;
+  let lang = 'en';
+
+  /* ---------- flags (inline SVG, no external files) ---------- */
+  const FLAGS = {
+    gb: '<svg viewBox="0 0 60 30" aria-hidden="true"><clipPath id="gbc"><path d="M0 0v30h60V0z"/></clipPath><g clip-path="url(#gbc)"><path d="M0 0v30h60V0z" fill="#012169"/><path d="M0 0l60 30m0-30L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0l60 30m0-30L0 30" stroke="#C8102E" stroke-width="2.5"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#C8102E" stroke-width="6"/></g></svg>',
+    cd: '<svg viewBox="0 0 800 600" aria-hidden="true"><path fill="#007fff" d="M0 0h800v600H0z"/><path fill="#f7d618" d="M0 450L600 0h200v150L200 600H0z"/><path fill="#ce1021" d="M0 510L680 0h120v90L120 600H0z"/><path fill="#f7d618" d="M150 40l22 64 68 2-54 41 20 65-56-39-56 39 20-65-54-41 68-2z"/></svg>',
+    tz: '<svg viewBox="0 0 72 48" aria-hidden="true"><path fill="#1eb53a" d="M0 0h72v48H0z"/><path fill="#00a3dd" d="M72 0v48H0z"/><path d="M0 48L72 0" stroke="#fcd116" stroke-width="19"/><path d="M0 48L72 0" stroke="#000" stroke-width="12"/></svg>',
+    fr: '<svg viewBox="0 0 3 2" aria-hidden="true"><path fill="#002654" d="M0 0h1v2H0z"/><path fill="#fff" d="M1 0h1v2H1z"/><path fill="#ce1126" d="M2 0h1v2H2z"/></svg>'
   };
 
-  root.innerHTML = '';
-  items.forEach((raw, i) => {
-    const platform = String(raw.platform || '').toLowerCase().trim();
-    const url = String(raw.url || '').trim();
+  const ICONS = {
+    instagram: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17.4" cy="6.6" r="1.2" fill="currentColor"/></svg>',
+    tiktok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3v11.5a3.5 3.5 0 1 1-3-3.46V8.1a6.5 6.5 0 1 0 6 6.4V9.2a7 7 0 0 0 4 1.3V7.4A4 4 0 0 1 17 3z" fill="currentColor"/></svg>',
+    facebook: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 21v-7.6h2.6l.4-3h-3V8.5c0-.9.3-1.5 1.6-1.5H17V4.3c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H8.2v3h2.6V21z" fill="currentColor"/></svg>',
+    x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 3h3.1l-6.8 7.8L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8zm-1.1 16.2h1.7L7.4 4.7H5.6z" fill="currentColor"/></svg>',
+    email: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 6l8.5 7 8.5-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>'
+  };
+  const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>';
 
-    const li = document.createElement('li');
-    li.className = 'social';
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pick = (v) => (v && typeof v === 'object' ? (v[lang] || v[site.defaultLang] || v.en || '') : (v || ''));
+  const t = (key) => {
+    const d = site.i18n || {};
+    return (d[lang] && d[lang][key]) || (d[site.defaultLang] && d[site.defaultLang][key]) || null;
+  };
 
-    const a = document.createElement('a');
-    a.dataset.platform = platform;
-    a.setAttribute('aria-label', platform || 'social');
+  /* ---------- start ---------- */
+  document.documentElement.classList.remove('no-js');
+  init();
 
-    if (platform === 'email' || platform === 'mail' || url.includes('@')) {
-      const email = url.replace(/^mailto:/i, '').trim();
-      a.href = `mailto:${email}`;
-      a.innerHTML = SVGS.email;
-    } else {
-      a.href = url || '#';
-      a.target = '_blank';
-      a.rel = 'noopener';
-      // injecte SVG connu, sinon mets un emoji visible pour debug
-      a.innerHTML = SVGS[platform] || '❔';
+  async function init() {
+    try {
+      const res = await fetch(CONTENT_URL, { cache: 'no-store' });
+      site = await res.json();
+    } catch (e) {
+      console.error('[Simba] content could not load', e);
+      ready();
+      return;
     }
+    lang = chooseLang();
+    buildLangMenu();
+    buildHero();
+    buildPortraits();
+    buildSocials();
+    buildReels();
+    applyLang();
+    setupEffects();
+    ready();
+  }
 
-    if (!a.querySelector('svg')) {
-      console.warn('No SVG for', platform, '=> node content:', a.innerHTML);
-    }
+  function ready() {
+    $$('[data-year]').forEach((el) => (el.textContent = new Date().getFullYear()));
+    requestAnimationFrame(() => document.body.classList.add('is-ready'));
+    setupReveal();
+  }
 
-    li.appendChild(a);
-    root.appendChild(li);
-  });
-})();
+  /* ---------- languages ---------- */
+  function chooseLang() {
+    const codes = site.languages.map((l) => l.code);
+    const fromUrl = new URLSearchParams(location.search).get('lang');
+    if (codes.includes(fromUrl)) return fromUrl;
+    let saved = null;
+    try { saved = localStorage.getItem(LANG_KEY); } catch (e) { /* storage blocked */ }
+    if (codes.includes(saved)) return saved;
+    return site.defaultLang || 'en';
+  }
 
-  // ----- 6) SHOWREELS (multi) -----
-  (function(){
-    const mount = qs('#reel-embed');
-    const select = qs('#reel-select');
-    let reels = Array.isArray(cfg.reels) ? cfg.reels.slice() : [];
-
-    if ((!reels || !reels.length) && cfg.reel) {
-      const r = cfg.reel;
-      if (r.platform==='youtube' && r.youtubeId) reels=[r];
-      else if (r.platform==='vimeo' && r.vimeoId) reels=[r];
-    }
-
-    const renderFrame = (container,r)=>{
-      if(!container||!r)return;
-      if(r.platform==='youtube'&&r.youtubeId){
-        container.innerHTML=`<iframe title="${r.title||'Showreel'}"
-        src="https://www.youtube.com/embed/${r.youtubeId}?${r.params||''}"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-        loading="lazy" allowfullscreen></iframe>`;
-      }else if(r.platform==='vimeo'&&r.vimeoId){
-        container.innerHTML=`<iframe title="${r.title||'Showreel'}"
-        src="https://player.vimeo.com/video/${r.vimeoId}?${r.params||''}"
-        allow="autoplay; fullscreen; picture-in-picture"
-        loading="lazy" allowfullscreen></iframe>`;
-      }else if(r.platform==='mp4'&&r.src){
-        container.innerHTML=`<video controls playsinline style="width:100%;max-height:480px;display:block">
-          <source src="${r.src}" type="video/mp4"></video>`;
-      }else container.innerHTML='<p class="note">Configuration showreel invalide.</p>';
-    };
-
-    if(select&&mount&&reels.length){
-      select.innerHTML=reels.map((r,i)=>`<option value="${i}">${r.title||`Showreel ${i+1}`}</option>`).join('');
-      const renderIdx=i=>renderFrame(mount,reels[i]);
-      renderIdx(0);
-      select.addEventListener('change',e=>renderIdx(parseInt(e.target.value,10)));
-    }
-
-    const reelsRoot=document.querySelector('[data-cms-list="reels"]');
-    if(reelsRoot&&reels.length){
-      reelsRoot.innerHTML=reels.map(r=>{
-        let embed='';
-        if(r.platform==='youtube'&&r.youtubeId)
-          embed=`<iframe src="https://www.youtube.com/embed/${r.youtubeId}?${r.params||''}" allowfullscreen loading="lazy"></iframe>`;
-        else if(r.platform==='vimeo'&&r.vimeoId)
-          embed=`<iframe src="https://player.vimeo.com/video/${r.vimeoId}?${r.params||''}" allowfullscreen loading="lazy"></iframe>`;
-        else if(r.platform==='mp4'&&r.src)
-          embed=`<video controls playsinline><source src="${r.src}" type="video/mp4"></video>`;
-        return `<article class="reel-card"><h3>${r.title}</h3><div class="reel-frame">${embed}</div></article>`;
-      }).join('');
-    }
-  })();
-
-  // ----- 7) HERO ROTATOR (profil animé + Ken Burns) -----
-  (function(){
-    const host = document.querySelector('[data-hero-rotator]');
-    if (!host) return;
-
-    // ⚠️ Supporte gallery AU NIVEAU RACINE (cfg.gallery) et hero.gallery
-    const galleryTop = Array.isArray(cfg.gallery) ? cfg.gallery : [];
-    const galleryHero = (cfg.hero && Array.isArray(cfg.hero.gallery)) ? cfg.hero.gallery : [];
-    const list = (galleryTop.length ? galleryTop : galleryHero.length ? galleryHero : (cfg.hero?.image ? [cfg.hero.image] : []));
-
-    if (!list.length) return;
-
-    // Injecte les images
-    host.innerHTML = list.map((src,i)=>`
-      <img src="${src}?v=${VERSION}" alt="Hero ${i+1}" ${i===0?'class="show"':''} loading="${i===0?'eager':'lazy'}">
-    `).join('');
-
-    let idx = 0, timer = null;
-    const interval = (cfg.hero && Number(cfg.hero.interval)) || 3500;
-    const useKB = !!(cfg.hero && cfg.hero.kenBurns);
-
-    function next(){
-      const imgs = host.querySelectorAll('img');
-      if (imgs.length < 2) return;
-      imgs[idx].classList.remove('show','kenburns');
-      idx = (idx + 1) % imgs.length;
-      imgs[idx].classList.add('show');
-      if (useKB) imgs[idx].classList.add('kenburns');
-    }
-
-    function start(){ if (!timer) timer = setInterval(next, interval); }
-    function stop(){ clearInterval(timer); timer = null; }
-
-    if (useKB) {
-      const first = host.querySelector('img.show');
-      if (first) first.classList.add('kenburns');
-    }
-
-    host.addEventListener('mouseenter', stop);
-    host.addEventListener('mouseleave', start);
-    const io = new IntersectionObserver(entries=>{
-      if (entries.some(e=>e.isIntersecting)) start(); else stop();
-    }, {threshold:0.3});
-    io.observe(host);
-  })();
-
-  // ----- 8) Année du footer -----
-  const y = qs('#year');
-  if (y) y.textContent = new Date().getFullYear();
-
-  // ----- 9) Menu burger -----
-  (function(){
-    const toggle = qs('[data-toggle]');
-    const menu   = qs('[data-menu]');
-    if (!toggle || !menu) return;
-    toggle.addEventListener('click', () => {
-      const expanded = toggle.getAttribute('aria-expanded') === 'true';
-      toggle.setAttribute('aria-expanded', String(!expanded));
-      menu.classList.toggle('is-open');
+  function buildLangMenu() {
+    const list = $('[data-lang-list]');
+    list.innerHTML = site.languages.map((l) =>
+      `<li role="none"><button type="button" role="menuitem" data-set-lang="${esc(l.code)}" lang="${esc(l.code)}"><span class="flag">${FLAGS[l.flag] || ''}</span>${esc(l.label)}</button></li>`
+    ).join('');
+    const box = $('[data-lang]');
+    const toggle = $('[data-lang-toggle]');
+    toggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = box.classList.toggle('is-open');
+      toggle.setAttribute('aria-expanded', open);
     });
-  })();
+    document.addEventListener('click', () => { box.classList.remove('is-open'); toggle.setAttribute('aria-expanded', 'false'); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { box.classList.remove('is-open'); toggle.setAttribute('aria-expanded', 'false'); } });
+    list.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-set-lang]');
+      if (!b) return;
+      lang = b.dataset.setLang;
+      try { localStorage.setItem(LANG_KEY, lang); } catch (err) { /* storage blocked */ }
+      applyLang();
+    });
+  }
 
-  // ----- 10) Réinitialiser les animations (anim.js) -----
-  if (typeof window.initUX === 'function') window.initUX(document);
+  function applyLang() {
+    document.documentElement.lang = lang;
+    const meta = site.languages.find((l) => l.code === lang) || site.languages[0];
+    $('[data-lang-flag]').innerHTML = FLAGS[meta.flag] || '';
+    $('[data-lang-code]').textContent = lang.toUpperCase();
+    $$('[data-set-lang]').forEach((b) => b.setAttribute('aria-current', b.dataset.setLang === lang));
+    $$('[data-i18n]').forEach((el) => { const v = t(el.dataset.i18n); if (v) el.textContent = v; });
+    $$('[data-i18n-html]').forEach((el) => { const v = t(el.dataset.i18nHtml); if (v) el.innerHTML = v; });
+    $$('[data-i18n-ph]').forEach((el) => { const v = t(el.dataset.i18nPh); if (v) el.placeholder = v; });
+    const formLang = $('[data-form-lang]'); if (formLang) formLang.value = lang;
+    const mail = site.contact && site.contact.email;
+    if (mail) { const a = $('[data-email]'); a.href = 'mailto:' + mail; a.textContent = mail; }
+    if (site.contact && site.contact.locations) $('[data-locations]').textContent = pick(site.contact.locations);
+    buildStats();
+    buildProjects();
+    buildNews();
+    setupReveal();
+  }
+
+  /* ---------- hero: video or slideshow ---------- */
+  function buildHero() {
+    const box = $('[data-hero-media]');
+    const h = site.hero || {};
+    if (h.video) {
+      box.innerHTML = `<video autoplay muted loop playsinline preload="auto" poster="${esc(h.poster || '')}"><source src="${esc(h.video)}" type="video/mp4"></video>`;
+      return;
+    }
+    const slides = h.slides || [];
+    box.innerHTML = slides.map((s, i) => `<img class="hero__slide${i === 0 ? ' is-on' : ''}" src="${esc(s)}" alt="" ${i ? 'loading="lazy"' : 'fetchpriority="high"'}>`).join('');
+    rotate($$('.hero__slide', box), h.interval || 5000);
+  }
+
+  function buildPortraits() {
+    const box = $('[data-portraits]');
+    const p = (site.about && site.about.portraits) || [];
+    box.innerHTML = p.map((s, i) => `<img src="${esc(s)}" alt="${i === 0 ? 'Derek Simba' : ''}" loading="lazy" class="${i === 0 ? 'is-on' : ''}">`).join('');
+    rotate($$('img', box), 4200);
+  }
+
+  function rotate(items, ms) {
+    if (items.length < 2 || reduceMotion) return;
+    let i = 0;
+    setInterval(() => {
+      items[i].classList.remove('is-on');
+      i = (i + 1) % items.length;
+      items[i].classList.add('is-on');
+    }, ms);
+  }
+
+  /* ---------- content blocks ---------- */
+  function buildStats() {
+    $('[data-stats]').innerHTML = (site.stats || []).map((s) =>
+      `<div class="stat reveal"><span class="stat__num">${esc(s.value)}</span><span class="stat__label">${esc(pick(s.label))}</span></div>`
+    ).join('');
+  }
+
+  function buildProjects() {
+    const watch = t('work.watch') || 'Watch';
+    const dev = t('work.dev') || 'In development';
+    $('[data-projects]').innerHTML = (site.projects || []).map((p) => {
+      const media = p.image
+        ? `<img src="${esc(p.image)}" alt="${esc(p.title)}" loading="lazy">`
+        : `<div class="card__dev"><span>${esc(dev)}</span></div>`;
+      const play = p.watchUrl ? `<span class="card__play">${PLAY}</span>` : '';
+      const link = p.watchUrl ? `<a class="card__link" href="${esc(p.watchUrl)}" target="_blank" rel="noopener" aria-label="${esc(watch)}: ${esc(p.title)}"></a>` : '';
+      const tags = (p.tags || []).map((tg) => `<li>${esc(pick(tg))}</li>`).join('');
+      return `<article class="card reveal" data-tilt>
+        <div class="card__media">${media}${play}</div>
+        <div class="card__body">
+          <h3 class="card__title">${esc(pick(p.title))}</h3>
+          <p>${esc(pick(p.summary))}</p>
+          <ul class="tags">${tags}</ul>
+        </div>${link}
+      </article>`;
+    }).join('');
+    setupTilt();
+  }
+
+  function buildNews() {
+    const section = $('#news');
+    const items = (site.news || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    section.hidden = items.length === 0;
+    $$('a[href="#news"]').forEach((a) => (a.hidden = items.length === 0));
+    const locale = { en: 'en-GB', fr: 'fr-CH', sw: 'sw-TZ', ln: 'fr-CD' }[lang] || 'en-GB';
+    const read = t('news.read') || 'Read more';
+    $('[data-news]').innerHTML = items.map((n) => {
+      let date = n.date || '';
+      try { date = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(n.date + 'T12:00:00')); } catch (e) { /* keep raw */ }
+      const tag = n.link ? 'a' : 'article';
+      const attrs = n.link ? ` href="${esc(n.link)}" target="_blank" rel="noopener"` : '';
+      const img = n.image ? `<div class="post__media"><img src="${esc(n.image)}" alt="" loading="lazy"></div>` : '';
+      const more = n.link ? `<span class="link-arrow">${esc(read)} →</span>` : '';
+      return `<${tag} class="post reveal"${attrs}>${img}<div class="post__body"><time datetime="${esc(n.date)}">${esc(date)}</time><h3>${esc(pick(n.title))}</h3><p>${esc(pick(n.text))}</p>${more}</div></${tag}>`;
+    }).join('');
+  }
+
+  function buildSocials() {
+    const items = (site.socials || []).slice();
+    if (site.contact && site.contact.email) items.push({ platform: 'email', url: 'mailto:' + site.contact.email });
+    $('[data-socials]').innerHTML = items.map((s) => {
+      const name = s.platform === 'x' ? 'X' : s.platform.charAt(0).toUpperCase() + s.platform.slice(1);
+      const ext = s.platform === 'email' ? '' : ' target="_blank" rel="noopener"';
+      return `<li><a href="${esc(s.url)}"${ext} aria-label="${esc(name)}">${ICONS[s.platform] || ''}</a></li>`;
+    }).join('');
+  }
+
+  function buildReels() {
+    const reels = site.reels || [];
+    const tabs = $('[data-reel-tabs]');
+    const screen = $('[data-reel-screen]');
+    if (!reels.length) { $('#reel').hidden = true; return; }
+    tabs.innerHTML = reels.length > 1 ? reels.map((r, i) =>
+      `<button class="reel__tab" type="button" role="tab" aria-selected="${i === 0}" data-reel="${i}">${esc(r.title)}</button>`).join('') : '';
+    const show = (i) => {
+      const r = reels[i];
+      screen.innerHTML = `<button class="reel__poster" type="button" aria-label="Play ${esc(r.title)}">
+        <img src="https://i.ytimg.com/vi/${encodeURIComponent(r.youtubeId)}/hqdefault.jpg" alt="" loading="lazy"><span>${PLAY}</span></button>`;
+      $('.reel__poster', screen).addEventListener('click', () => {
+        screen.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(r.youtubeId)}?autoplay=1&rel=0&modestbranding=1" title="${esc(r.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+      });
+      $$('.reel__tab', tabs).forEach((b) => b.setAttribute('aria-selected', b.dataset.reel === String(i)));
+    };
+    tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-reel]'); if (b) show(+b.dataset.reel); });
+    show(0);
+  }
+
+  /* ---------- reveal on scroll ---------- */
+  let revealObs = null;
+  function setupReveal() {
+    if (!('IntersectionObserver' in window) || reduceMotion) { $$('.reveal').forEach((el) => el.classList.add('is-in')); return; }
+    revealObs = revealObs || new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (!en.isIntersecting) return;
+        const siblings = $$('.reveal', en.target.parentElement);
+        en.target.style.transitionDelay = Math.min(siblings.indexOf(en.target), 5) * 90 + 'ms';
+        en.target.classList.add('is-in');
+        revealObs.unobserve(en.target);
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    $$('.reveal:not(.is-in)').forEach((el) => revealObs.observe(el));
+  }
+
+  /* ---------- effects ---------- */
+  function setupEffects() {
+    // header + burger + active link
+    const header = $('[data-header]');
+    const onScroll = () => header.classList.toggle('is-scrolled', scrollY > 30);
+    onScroll(); addEventListener('scroll', onScroll, { passive: true });
+
+    const burger = $('[data-burger]'); const menu = $('[data-menu]');
+    burger.addEventListener('click', () => {
+      const open = menu.classList.toggle('is-open');
+      burger.setAttribute('aria-expanded', open);
+    });
+    $$('a', menu).forEach((a) => a.addEventListener('click', () => { menu.classList.remove('is-open'); burger.setAttribute('aria-expanded', 'false'); }));
+
+    if ('IntersectionObserver' in window) {
+      const links = $$('.nav a[href^="#"]');
+      const spy = new IntersectionObserver((entries) => {
+        entries.forEach((en) => {
+          if (en.isIntersecting) links.forEach((l) => l.classList.toggle('is-active', l.getAttribute('href') === '#' + en.target.id));
+        });
+      }, { rootMargin: '-45% 0px -50% 0px' });
+      $$('main section[id]').forEach((s) => spy.observe(s));
+    }
+
+    buildRing();
+    addEventListener('resize', buildRing);
+    startTimecode();
+    if (!reduceMotion) { startDust(); startCursorGlow(); }
+  }
+
+  // marquee bulbs around the seal, lighting one after another
+  function buildRing() {
+    const ring = $('[data-ring]');
+    if (!ring) return;
+    const n = 48;
+    const r = ring.offsetWidth / 2 - 4;
+    ring.innerHTML = Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * 360;
+      return `<i style="transform: rotate(${a}deg) translateY(${-r}px); animation-delay: ${(i / n) * 2.4}s"></i>`;
+    }).join('');
+  }
+
+  // camera timecode HH:MM:SS:FF at 24 fps
+  function startTimecode() {
+    const el = $('[data-timecode]');
+    if (!el) return;
+    const t0 = performance.now();
+    const pad = (v) => String(v).padStart(2, '0');
+    const tick = () => {
+      const f = Math.floor((performance.now() - t0) / (1000 / 24));
+      const s = Math.floor(f / 24);
+      el.textContent = `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}:${pad(f % 24)}`;
+      requestAnimationFrame(tick);
+    };
+    tick();
+  }
+
+  // floating gold dust
+  function startDust() {
+    const c = $('#dust'); const ctx = c.getContext('2d');
+    let w, h, dpr, parts;
+    const resize = () => {
+      dpr = Math.min(devicePixelRatio || 1, 2);
+      w = c.width = innerWidth * dpr; h = c.height = innerHeight * dpr;
+      const count = Math.round(Math.min(70, innerWidth / 18));
+      parts = Array.from({ length: count }, () => ({
+        x: Math.random() * w, y: Math.random() * h, r: (Math.random() * 1.6 + .4) * dpr,
+        vx: (Math.random() - .5) * .15 * dpr, vy: -(Math.random() * .35 + .08) * dpr, a: Math.random() * .6 + .2, p: Math.random() * 6.28
+      }));
+    };
+    resize(); addEventListener('resize', resize);
+    const draw = () => {
+      ctx.clearRect(0, 0, w, h);
+      for (const p of parts) {
+        p.x += p.vx; p.y += p.vy; p.p += .02;
+        if (p.y < -10) { p.y = h + 10; p.x = Math.random() * w; }
+        if (p.x < -10) p.x = w + 10; if (p.x > w + 10) p.x = -10;
+        const alpha = p.a * (.6 + .4 * Math.sin(p.p));
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283);
+        ctx.fillStyle = `rgba(243, 213, 126, ${alpha})`;
+        ctx.shadowColor = 'rgba(240, 178, 50, .9)'; ctx.shadowBlur = 8 * dpr;
+        ctx.fill();
+      }
+      requestAnimationFrame(draw);
+    };
+    draw();
+  }
+
+  function startCursorGlow() {
+    if (!matchMedia('(pointer: fine)').matches) return;
+    const g = $('.cursor-glow');
+    let x = innerWidth / 2, y = innerHeight / 2, tx = x, ty = y;
+    addEventListener('pointermove', (e) => { tx = e.clientX; ty = e.clientY; document.body.classList.add('has-pointer'); }, { passive: true });
+    const loop = () => { x += (tx - x) * .12; y += (ty - y) * .12; g.style.transform = `translate(${x}px, ${y}px)`; requestAnimationFrame(loop); };
+    loop();
+  }
+
+  function setupTilt() {
+    if (reduceMotion || !matchMedia('(pointer: fine)').matches) return;
+    $$('[data-tilt]').forEach((card) => {
+      card.addEventListener('pointermove', (e) => {
+        const b = card.getBoundingClientRect();
+        const px = (e.clientX - b.left) / b.width - .5, py = (e.clientY - b.top) / b.height - .5;
+        card.style.transform = `perspective(900px) rotateY(${px * 7}deg) rotateX(${-py * 7}deg) translateY(-4px)`;
+      });
+      card.addEventListener('pointerleave', () => { card.style.transform = ''; });
+    });
+  }
 })();
