@@ -109,7 +109,9 @@ onAuthStateChanged(auth, async (user) => {
   let member = null;
   try { const snap = await getDoc(doc(db, 'team', user.uid)); member = snap.exists() ? snap.data() : null; } catch (e) { member = null; }
   if (!member) { $('#noteam-uid').textContent = user.uid; $('#noteam').hidden = false; return; }
-  me = { uid: user.uid, email: user.email, role: member.role || 'editor', name: member.name || '' };
+  me = { uid: user.uid, email: user.email, role: member.role || 'member', name: member.name || '' };
+  // members only use the Team space (chat and calls)
+  if (me.role !== 'owner' && me.role !== 'editor') { location.replace('/team/'); return; }
   $('#who').textContent = `${me.name || me.email} · ${me.role}`;
   $('[data-tab="team"]').hidden = false;
   $('#app').hidden = false;
@@ -254,21 +256,21 @@ async function showTeam() {
   try { rows = (await getDocs(collection(db, 'team'))).docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { return fail(e); }
   const owner = me.role === 'owner';
   main.innerHTML = `<div class="head"><h2>Team</h2></div>
-    <p class="help">People who can change the website. <strong>Owners</strong> can also add and remove people; <strong>editors</strong> can change content only.</p>
+    <p class="help">Everyone here can use the <a href="/team/">Team space</a> (chat and calls). <strong>Members</strong> only see the Team space. <strong>Editors</strong> can also change the website. <strong>Owners</strong> can also add and remove people.</p>
     <table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead><tbody>
-    ${rows.map((r) => `<tr><td>${esc(r.name || '')}</td><td>${esc(r.email || '')}<br><code>${esc(r.id)}</code></td><td><span class="pill ${r.role === 'owner' ? 'pill--gold' : ''}">${esc(r.role || 'editor')}</span></td>
+    ${rows.map((r) => `<tr><td>${esc(r.name || '')}</td><td>${esc(r.email || '')}<br><code>${esc(r.id)}</code></td><td><span class="pill ${r.role === 'owner' ? 'pill--gold' : ''}">${esc(r.role || 'member')}</span></td>
       <td>${owner && r.id !== me.uid ? `<button class="btn btn--danger btn--sm" type="button" data-rm="${esc(r.id)}">Remove</button>` : ''}</td></tr>`).join('')}
     </tbody></table>
     ${owner ? `<h3 style="margin:36px 0 8px;font-size:16px;text-transform:uppercase">Add a person</h3>
     <ol class="help" style="margin:0 0 18px;padding-left:20px">
       <li>In Firebase → Authentication → Users, click <em>Add user</em> with their email and a temporary password.</li>
       <li>Copy their <em>User UID</em> and fill this form. (Or: they sign in here, and the page shows them their code.)</li>
-      <li>They can change their password with "Forgot your password?" on the sign-in page.</li></ol>
+      <li>Send them the link <strong>simbafilms.org/team</strong>. They can choose their own password with "Forgot your password?" on the sign-in page.</li></ol>
     <form class="form" id="tm">
       <label class="f"><span>User UID</span><input type="text" name="uid" required></label>
       <label class="f"><span>Name</span><input type="text" name="name" required></label>
       <label class="f"><span>Email</span><input type="email" name="email" required></label>
-      <label class="f"><span>Role</span><select name="role"><option value="editor">Editor — can change content</option><option value="owner">Owner — can also manage the team</option></select></label>
+      <label class="f"><span>Role</span><select name="role"><option value="member">Member — Team space only (chat and calls)</option><option value="editor">Editor — Team space + can change the website</option><option value="owner">Owner — everything, and manages the team</option></select></label>
       <div><button class="btn btn--gold" type="submit">Add to team</button></div>
     </form>` : ''}`;
   $$('[data-rm]').forEach((b) => b.addEventListener('click', async () => {

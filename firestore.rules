@@ -2,30 +2,58 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Simba Films team: a person is on the team if team/{their uid} exists
+    // ---- Who is who --------------------------------------------------
+    // team/{uid}.role = 'owner'  : everything, manages the team
+    //                   'editor' : changes the website + team space
+    //                   'member' : team space only (chat and calls)
     function isTeam() {
       return request.auth != null
         && exists(/databases/$(database)/documents/team/$(request.auth.uid));
     }
-    function isOwner() {
-      return isTeam()
-        && get(/databases/$(database)/documents/team/$(request.auth.uid)).data.role == 'owner';
+    function role() {
+      return get(/databases/$(database)/documents/team/$(request.auth.uid)).data.role;
     }
+    function isOwner() { return isTeam() && role() == 'owner'; }
+    function canEdit() { return isTeam() && role() in ['owner', 'editor']; }
 
-    // Public website content: everyone can read, only the team can change
-    match /settings/{doc} { allow read: if true; allow write: if isTeam(); }
-    match /texts/{lang}   { allow read: if true; allow write: if isTeam(); }
-    match /projects/{id}  { allow read: if true; allow write: if isTeam(); }
-    match /reels/{id}     { allow read: if true; allow write: if isTeam(); }
-    match /news/{id}      { allow read: if true; allow write: if isTeam(); }
+    // ---- Public website content -------------------------------------
+    match /settings/{doc} { allow read: if true; allow write: if canEdit(); }
+    match /texts/{lang}   { allow read: if true; allow write: if canEdit(); }
+    match /projects/{id}  { allow read: if true; allow write: if canEdit(); }
+    match /reels/{id}     { allow read: if true; allow write: if canEdit(); }
+    match /news/{id}      { allow read: if true; allow write: if canEdit(); }
 
-    // Team list: team members can see it, only the owner can add or remove people
+    // ---- Team list ----------------------------------------------------
     match /team/{uid} {
       allow read: if isTeam();
       allow write: if isOwner();
     }
 
-    // Everything else stays private
+    // ---- Team space: chat channels and messages ----------------------
+    match /channels/{cid} {
+      allow read: if isTeam();
+      allow write: if canEdit();
+
+      match /messages/{mid} {
+        allow read: if isTeam();
+        allow create: if isTeam()
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 4000;
+        allow delete: if isTeam()
+          && (resource.data.uid == request.auth.uid || isOwner());
+        allow update: if false;
+      }
+    }
+
+    // ---- Team space: who is in a call right now ----------------------
+    match /presence/{uid} {
+      allow read: if isTeam();
+      allow write: if isTeam() && uid == request.auth.uid;
+    }
+
+    // ---- Everything else stays private --------------------------------
     match /{document=**} { allow read, write: if false; }
   }
 }
