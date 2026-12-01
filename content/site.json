@@ -57,7 +57,7 @@
       }
     },
     {
-      "value": "3",
+      "value": "2",
       "label": {
         "en": "Countries of activity",
         "ln": "Mikili tosalaka",
@@ -195,7 +195,12 @@
   ],
   "contact": {
     "email": "dereksimba@simbafilms.org",
-    "locations": "Switzerland · DR Congo · South Africa"
+    "locations": {
+      "en": "Switzerland · DR Congo",
+      "ln": "Suisse · RD Congo",
+      "sw": "Uswisi · DR Kongo",
+      "fr": "Suisse · RD Congo"
+    }
   },
   "i18n": {
     "en": {

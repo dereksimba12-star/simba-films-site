@@ -339,7 +339,7 @@
   let current = 0;
   let busy = false;
   let sceneMode = false;
-  const DURATION = 1100;
+  const DURATION = 1450;
 
   function setupScenes() {
     scenes = $$('main > .scene');
@@ -457,7 +457,7 @@
     current = next;
     updateChrome();
     history.replaceState(null, '', current === 0 ? location.pathname + location.search : '#' + to.id);
-    setTimeout(() => revealScene(current), 380);
+    setTimeout(() => revealScene(current), 520);
 
     setTimeout(() => {
       from.classList.remove('is-leaving', 'leave-down', 'leave-up');
@@ -477,7 +477,7 @@
     const scene = visibleScenes()[i];
     if (!scene) return;
     $$('.reveal', scene).forEach((el, k) => {
-      el.style.transitionDelay = instant ? '0ms' : Math.min(k, 10) * 85 + 'ms';
+      el.style.transitionDelay = instant ? '0ms' : Math.min(k, 10) * 110 + 'ms';
       el.classList.add('is-in');
     });
   }
