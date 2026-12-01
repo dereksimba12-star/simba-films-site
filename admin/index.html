@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Simba Films — Admin</title>
+  <link rel="icon" href="/assets/img/favicon.png" type="image/png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Source+Sans+3:wght@400;600&display=swap">
+  <link rel="stylesheet" href="/admin/admin.css?v=1">
+</head>
+<body>
+  <!-- LOGIN -->
+  <section class="login" id="login" hidden>
+    <form class="login__box" id="login-form">
+      <img src="/assets/img/logo-simba-films.webp" alt="Simba Films" class="login__logo">
+      <h1>Team access</h1>
+      <p class="muted">Sign in to manage the Simba Films website.</p>
+      <label class="f"><span>Email</span><input type="email" name="email" required autocomplete="username"></label>
+      <label class="f"><span>Password</span><input type="password" name="password" required autocomplete="current-password"></label>
+      <p class="err" id="login-err" role="alert"></p>
+      <button class="btn btn--gold" type="submit">Sign in</button>
+      <button class="link" type="button" id="forgot">Forgot your password?</button>
+    </form>
+  </section>
+
+  <!-- NOT ON TEAM -->
+  <section class="login" id="noteam" hidden>
+    <div class="login__box">
+      <img src="/assets/img/logo-simba-films.webp" alt="" class="login__logo">
+      <h1>Almost there</h1>
+      <p class="muted">Your account is not on the Simba Films team yet. Send this code to the owner so they can add you:</p>
+      <code class="uid" id="noteam-uid"></code>
+      <button class="btn btn--ghost" type="button" data-signout>Sign out</button>
+    </div>
+  </section>
+
+  <!-- APP -->
+  <div class="app" id="app" hidden>
+    <aside class="side">
+      <a class="side__brand" href="/" target="_blank" rel="noopener">
+        <img src="/assets/img/logo-simba-films.webp" alt=""><span>SIMBA<b>FILMS</b></span>
+      </a>
+      <nav class="side__nav" id="tabs">
+        <button type="button" data-tab="projects">Projects</button>
+        <button type="button" data-tab="reels">Showreels</button>
+        <button type="button" data-tab="news">News</button>
+        <button type="button" data-tab="texts">Texts &amp; languages</button>
+        <button type="button" data-tab="settings">Site settings</button>
+        <button type="button" data-tab="team">Team</button>
+      </nav>
+      <div class="side__foot">
+        <a class="btn btn--ghost btn--sm" href="/" target="_blank" rel="noopener">Open website ↗</a>
+        <p class="muted small" id="who"></p>
+        <button class="link" type="button" data-signout>Sign out</button>
+      </div>
+    </aside>
+    <main class="main" id="main"></main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/admin/admin.js?v=1"></script>
+</body>
+</html>
