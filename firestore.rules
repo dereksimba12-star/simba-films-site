@@ -27,6 +27,29 @@ service cloud.firestore {
     match /team/{uid} {
       allow read: if isTeam();
       allow write: if isOwner();
+      // an invited person creates their own card, with exactly the role they were invited for
+      allow create: if request.auth != null && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/invites/$(request.auth.token.email.lower()))
+        && request.resource.data.role == get(/databases/$(database)/documents/invites/$(request.auth.token.email.lower())).data.role
+        && request.resource.data.email.lower() == request.auth.token.email.lower();
+    }
+
+    // ---- Invitations (id = invited email, lower case) -----------------
+    match /invites/{email} {
+      allow read: if isOwner()
+        || (request.auth != null && request.auth.token.email.lower() == email);
+      allow write: if isOwner();
+      allow delete: if request.auth != null && request.auth.token.email.lower() == email;
+    }
+
+    // ---- Team space: reading room (projects and their files) ----------
+    match /library/{pid} {
+      allow read: if isTeam();
+      allow write: if canEdit();
+      match /files/{fid} {
+        allow read: if isTeam();
+        allow write: if canEdit();
+      }
     }
 
     // ---- Team space: chat channels and messages ----------------------

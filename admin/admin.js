@@ -249,41 +249,80 @@ async function showTexts(lang) {
 }
 
 /* ---------- team ---------- */
+const ROLE_LABEL = { member: 'Member — Team space only (chat, calls, reading room)', editor: 'Editor — Team space + can change the website', owner: 'Owner — everything, and manages the team' };
+const inviteLink = (inv) => `${location.origin}/team/?join=1&email=${encodeURIComponent(inv.email)}&name=${encodeURIComponent(inv.name || '')}`;
+const inviteText = (inv) => `Hello ${inv.name || ''}, you are invited to the Simba Films team. Open this link, choose your password, and you're in: ${inviteLink(inv)}`;
+
 async function showTeam() {
   const main = $('#main');
   main.innerHTML = '<div class="head"><h2>Team</h2></div><p class="muted">Loading…</p>';
-  let rows = [];
-  try { rows = (await getDocs(collection(db, 'team'))).docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { return fail(e); }
+  let rows = [], invites = [];
+  try {
+    rows = (await getDocs(collection(db, 'team'))).docs.map((d) => ({ id: d.id, ...d.data() }));
+    if (me.role === 'owner') invites = (await getDocs(collection(db, 'invites'))).docs.map((d) => ({ id: d.id, ...d.data() }));
+  } catch (e) { return fail(e); }
   const owner = me.role === 'owner';
   main.innerHTML = `<div class="head"><h2>Team</h2></div>
-    <p class="help">Everyone here can use the <a href="/team/">Team space</a> (chat and calls). <strong>Members</strong> only see the Team space. <strong>Editors</strong> can also change the website. <strong>Owners</strong> can also add and remove people.</p>
+    <p class="help">Everyone here can use the <a href="/team/">Team space</a> (chat, calls, reading room). <strong>Members</strong> only see the Team space. <strong>Editors</strong> can also change the website. <strong>Owners</strong> can also invite and remove people.</p>
+    ${owner ? `<section class="row" style="margin-bottom:30px">
+      <h3 style="font-size:16px;text-transform:uppercase">Invite someone</h3>
+      <form class="form" id="inv" style="gap:14px">
+        <label class="f"><span>Name</span><input type="text" name="name" required placeholder="e.g. Josué Kabeya"></label>
+        <label class="f"><span>Email</span><input type="email" name="email" required placeholder="their@email.com"></label>
+        <label class="f"><span>Role</span><select name="role">${Object.entries(ROLE_LABEL).map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>
+        <div><button class="btn btn--gold" type="submit">Create invitation</button></div>
+      </form>
+      <div id="inv-out"></div>
+    </section>` : ''}
     <table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead><tbody>
-    ${rows.map((r) => `<tr><td>${esc(r.name || '')}</td><td>${esc(r.email || '')}<br><code>${esc(r.id)}</code></td><td><span class="pill ${r.role === 'owner' ? 'pill--gold' : ''}">${esc(r.role || 'member')}</span></td>
+    ${rows.map((r) => `<tr><td>${esc(r.name || '')}</td><td>${esc(r.email || '')}</td><td><span class="pill ${r.role === 'owner' ? 'pill--gold' : ''}">${esc(r.role || 'member')}</span></td>
       <td>${owner && r.id !== me.uid ? `<button class="btn btn--danger btn--sm" type="button" data-rm="${esc(r.id)}">Remove</button>` : ''}</td></tr>`).join('')}
-    </tbody></table>
-    ${owner ? `<h3 style="margin:36px 0 8px;font-size:16px;text-transform:uppercase">Add a person</h3>
-    <ol class="help" style="margin:0 0 18px;padding-left:20px">
-      <li>In Firebase → Authentication → Users, click <em>Add user</em> with their email and a temporary password.</li>
-      <li>Copy their <em>User UID</em> and fill this form. (Or: they sign in here, and the page shows them their code.)</li>
-      <li>Send them the link <strong>simbafilms.org/team</strong>. They can choose their own password with "Forgot your password?" on the sign-in page.</li></ol>
-    <form class="form" id="tm">
-      <label class="f"><span>User UID</span><input type="text" name="uid" required></label>
-      <label class="f"><span>Name</span><input type="text" name="name" required></label>
-      <label class="f"><span>Email</span><input type="email" name="email" required></label>
-      <label class="f"><span>Role</span><select name="role"><option value="member">Member — Team space only (chat and calls)</option><option value="editor">Editor — Team space + can change the website</option><option value="owner">Owner — everything, and manages the team</option></select></label>
-      <div><button class="btn btn--gold" type="submit">Add to team</button></div>
-    </form>` : ''}`;
+    ${invites.map((i) => `<tr><td>${esc(i.name || '')}</td><td>${esc(i.email)}</td><td><span class="pill">Invited · ${esc(i.role)}</span></td>
+      <td style="white-space:nowrap"><button class="btn btn--ghost btn--sm" type="button" data-share="${esc(i.id)}">Send link</button> <button class="link" type="button" data-cancel="${esc(i.id)}">Cancel</button></td></tr>`).join('')}
+    </tbody></table>`;
+
   $$('[data-rm]').forEach((b) => b.addEventListener('click', async () => {
-    if (!confirm('Remove this person from the team? They will no longer be able to change the website.')) return;
+    if (!confirm('Remove this person from the team? They will lose access to the Team space and the admin.')) return;
     try { await deleteDoc(doc(db, 'team', b.dataset.rm)); toast('Removed.'); showTeam(); } catch (e) { fail(e); }
   }));
-  if (owner) $('#tm').addEventListener('submit', async (e) => {
+  $$('[data-cancel]').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm('Cancel this invitation? The link will stop working.')) return;
+    try { await deleteDoc(doc(db, 'invites', b.dataset.cancel)); toast('Invitation cancelled.'); showTeam(); } catch (e) { fail(e); }
+  }));
+  $$('[data-share]').forEach((b) => b.addEventListener('click', () => {
+    const inv = invites.find((x) => x.id === b.dataset.share);
+    showShare(inv);
+    $('#inv-out').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }));
+  if (owner) $('#inv').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
+    const email = f.email.value.trim().toLowerCase();
+    if (rows.some((r) => String(r.email || '').toLowerCase() === email)) { toast('This person is already on the team.', true); return; }
+    const inv = { name: f.name.value.trim(), email, role: f.role.value, invitedBy: me.uid, at: new Date().toISOString().slice(0, 10) };
     try {
-      await setDoc(doc(db, 'team', f.uid.value.trim()), { name: f.name.value.trim(), email: f.email.value.trim(), role: f.role.value, addedAt: new Date().toISOString().slice(0, 10) });
-      toast('Added to the team.'); showTeam();
+      await setDoc(doc(db, 'invites', email), inv);
+      await showTeam();
+      showShare(inv);
+      toast('Invitation created. Now send the link.');
     } catch (err) { fail(err); }
+  });
+}
+
+function showShare(inv) {
+  const box = $('#inv-out'); if (!box || !inv) return;
+  const link = inviteLink(inv); const text = inviteText(inv);
+  box.innerHTML = `<div class="row" style="margin-top:16px;border-color:var(--gold)">
+    <strong>Send this link to ${esc(inv.name || inv.email)}</strong>
+    <code class="uid" style="text-align:left">${esc(link)}</code>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">
+      <button class="btn btn--gold btn--sm" type="button" id="copy-link">Copy link</button>
+      <a class="btn btn--ghost btn--sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">WhatsApp</a>
+      <a class="btn btn--ghost btn--sm" href="mailto:${encodeURIComponent(inv.email)}?subject=${encodeURIComponent('Your invitation to the Simba Films team')}&body=${encodeURIComponent(text)}">Email</a>
+    </div>
+    <small class="muted">The link only works for ${esc(inv.email)}. Send it privately.</small></div>`;
+  $('#copy-link').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(link); toast('Link copied.'); } catch (e) { toast('Select the link and copy it.', true); }
   });
 }
 
