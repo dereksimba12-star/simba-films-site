@@ -1,27 +1,36 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <title>Thank you | Simba Films</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="stylesheet" href="styles.css?v=18" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thank you — Simba Films</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="assets/img/favicon.png" type="image/png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Source+Sans+3:wght@400;600&display=swap">
+  <link rel="stylesheet" href="styles.css?v=20">
 </head>
-<body class="thank-body">
-  <main class="thank-wrapper">
-    <div class="thank-card">
-      <p class="thank-kicker">Message received</p>
-      <h1>Thank you for reaching out.</h1>
-      <p class="thank-text">
-        I’ve received your project details. I’ll review them and get back to you
-        with ideas, timelines, and a budget estimate.
-      </p>
-      <p class="thank-text secondary">
-        If your request is urgent, you can also email me directly at
-        <a href="mailto:dereksimba@simbafilms.org">dereksimba@simbafilms.org</a>.
-      </p>
-
-      <a href="/" class="thank-back">← Back to homepage</a>
+<body class="is-ready">
+  <main class="thank">
+    <div class="thank__card">
+      <img src="assets/img/logo-simba-films.webp" alt="Simba Films">
+      <p class="kicker" data-t="kicker">Message received</p>
+      <h1 data-t="title">Thank you.</h1>
+      <p data-t="text">I've received your project details and will get back to you with ideas, timelines and a budget estimate.</p>
+      <a href="/" class="btn btn--gold" data-t="back">Back to the homepage</a>
     </div>
   </main>
+  <script>
+    (function () {
+      var T = {
+        ln: { kicker: 'Message ekomi', title: 'Matondo.', text: 'Nazwi makambo ya mosala na yo. Nakozongisela yo makanisi, ntango mpe ntalo.', back: 'Zonga na ebandeli' },
+        sw: { kicker: 'Ujumbe umepokelewa', title: 'Asante.', text: 'Nimepokea maelezo ya mradi wako. Nitakurudia na mawazo, ratiba na makadirio ya bajeti.', back: 'Rudi mwanzo' },
+        fr: { kicker: 'Message reçu', title: 'Merci.', text: 'J’ai bien reçu votre projet. Je reviens vers vous avec des idées, un calendrier et une estimation du budget.', back: 'Retour à l’accueil' }
+      };
+      var l; try { l = localStorage.getItem('simba-lang'); } catch (e) {}
+      if (!T[l]) return;
+      document.documentElement.lang = l;
+      document.querySelectorAll('[data-t]').forEach(function (el) { el.textContent = T[l][el.dataset.t]; });
+    })();
+  </script>
 </body>
 </html>

@@ -1,0 +1,29 @@
+[build]
+  publish = "."
+
+[build.environment]
+  # The Firebase web API key is public by design (it identifies the project;
+  # access is controlled by Firestore security rules), so the secret scanner
+  # must not block the build because of it.
+  SECRETS_SCAN_SMART_DETECTION_OMIT_VALUES = "AIzaSyDEOMcvIohuR8pTVw3NArXsJeflZd6VxWM"
+
+[[headers]]
+  for = "/content/*"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[redirects]]
+  from = "/streaming.html"
+  to = "/"
+  status = 301
+
+[[headers]]
+  for = "/admin/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-cache"

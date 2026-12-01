@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#000000">
+  <title>Simba Films — Team space</title>
+  <link rel="icon" href="/assets/img/favicon.png" type="image/png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Source+Sans+3:wght@400;600&display=swap">
+  <link rel="stylesheet" href="/admin/admin.css?v=2">
+  <link rel="stylesheet" href="/team/team.css?v=3">
+</head>
+<body class="team-body">
+  <!-- LOGIN -->
+  <section class="login" id="login" hidden>
+    <form class="login__box" id="login-form">
+      <img src="/assets/img/logo-simba-films.webp" alt="Simba Films" class="login__logo">
+      <h1>Team space</h1>
+      <p class="muted">Chat and calls for the Simba Films team.</p>
+      <label class="f"><span>Email</span><input type="email" name="email" required autocomplete="username"></label>
+      <label class="f"><span>Password</span><input type="password" name="password" required autocomplete="current-password"></label>
+      <p class="err" id="login-err" role="alert"></p>
+      <button class="btn btn--gold" type="submit">Sign in</button>
+      <button class="link" type="button" id="forgot">Forgot your password?</button>
+    </form>
+  </section>
+
+  <!-- JOIN (from an invitation link) -->
+  <section class="login" id="signup" hidden>
+    <form class="login__box" id="join-form">
+      <img src="/assets/img/logo-simba-films.webp" alt="Simba Films" class="login__logo">
+      <h1>Join the team</h1>
+      <p class="muted">You're invited to the Simba Films team space. Choose your password to get in.</p>
+      <label class="f"><span>Your name</span><input type="text" name="name" required autocomplete="name"></label>
+      <label class="f"><span>Email</span><input type="email" name="email" required autocomplete="username"></label>
+      <label class="f"><span>Choose a password</span><input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+      <label class="f"><span>Repeat the password</span><input type="password" name="password2" required minlength="8" autocomplete="new-password"></label>
+      <p class="err" id="join-err" role="alert"></p>
+      <button class="btn btn--gold" type="submit">Create my account</button>
+      <button class="link" type="button" id="have-account">I already have an account — sign in</button>
+    </form>
+  </section>
+
+  <section class="login" id="noteam" hidden>
+    <div class="login__box">
+      <img src="/assets/img/logo-simba-films.webp" alt="" class="login__logo">
+      <h1>Almost there</h1>
+      <p class="muted">Your account is not on the Simba Films team yet. If you received an invitation, open the link again. Otherwise send this code to Derek:</p>
+      <code class="uid" id="noteam-uid"></code>
+      <button class="btn btn--ghost" type="button" data-signout>Sign out</button>
+    </div>
+  </section>
+
+  <!-- TEAM SPACE -->
+  <div class="ts" id="app" hidden>
+    <header class="ts__top">
+      <button class="ts__menu" type="button" aria-label="Channels" aria-expanded="false" data-menu>
+        <span></span><span></span><span></span>
+      </button>
+      <a class="side__brand" href="/" target="_blank" rel="noopener"><img src="/assets/img/logo-simba-films.webp" alt=""><span>SIMBA<b>FILMS</b></span></a>
+      <span class="ts__label">Team space</span>
+      <div class="ts__me">
+        <a class="btn btn--ghost btn--sm" href="/admin/" id="to-admin" hidden>Website admin</a>
+        <span class="avatar" id="me-avatar"></span>
+        <button class="link" type="button" data-signout>Sign out</button>
+      </div>
+    </header>
+
+    <aside class="ts__side" id="side">
+      <a class="btn btn--ghost btn--sm side-admin" href="/admin/" id="to-admin-side" hidden>Website admin</a>
+      <div class="ts__sec">
+        <div class="ts__sechead"><span>Projects</span><button class="link small" type="button" id="new-project" hidden>+ New</button></div>
+        <nav id="projects" class="chan-list"></nav>
+      </div>
+      <div class="ts__sec">
+        <div class="ts__sechead"><span>Channels</span><button class="link small" type="button" id="new-channel" hidden>+ New</button></div>
+        <nav id="channels" class="chan-list"></nav>
+      </div>
+      <div class="ts__sec">
+        <div class="ts__sechead"><span>In a call now</span></div>
+        <ul id="live" class="live-list"><li class="muted small">Nobody</li></ul>
+      </div>
+      <div class="ts__sec">
+        <div class="ts__sechead"><span>Team</span></div>
+        <ul id="people" class="people-list"></ul>
+      </div>
+    </aside>
+
+    <main class="ts__main" id="main">
+      <div class="chan-head">
+        <div>
+          <h1 id="chan-title"># general</h1>
+          <p class="muted small" id="chan-desc"></p>
+        </div>
+        <div class="chan-actions">
+          <span class="live-pill" id="live-pill" hidden><i></i><span></span></span>
+          <button class="btn btn--gold" type="button" id="join">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 10l5-3v10l-5-3v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z" fill="currentColor"/></svg>
+            <span>Join call</span>
+          </button>
+        </div>
+      </div>
+
+      <section class="stage" id="stage" hidden>
+        <div class="stage__bar">
+          <span><i class="rec-dot"></i> <b id="stage-title">Call</b></span>
+          <div class="stage__btns">
+            <button class="btn btn--ghost btn--sm" type="button" id="stage-size">Bigger</button>
+            <button class="btn btn--danger btn--sm" type="button" id="leave">Leave call</button>
+          </div>
+        </div>
+        <div class="stage__frame" id="jitsi"></div>
+      </section>
+
+      <div class="chat">
+        <div class="msgs" id="msgs" aria-live="polite"></div>
+        <form class="composer" id="composer">
+          <label class="sr" for="msg">Message</label>
+          <textarea id="msg" rows="1" placeholder="Write a message…" maxlength="4000"></textarea>
+          <button class="btn btn--gold" type="submit" aria-label="Send">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20l18-8L3 4v6l12 2-12 2z" fill="currentColor"/></svg>
+          </button>
+        </form>
+        <p class="hint composer-hint">Enter to send · Shift + Enter for a new line</p>
+      </div>
+
+      <!-- READING ROOM: one project -->
+      <section class="proj" id="proj" hidden>
+        <div class="proj__actions" id="proj-actions"></div>
+        <div class="proj__upload" id="proj-upload" hidden>
+          <label class="f"><span>File (PDF, picture or document · max 5 MB)</span><input type="file" id="up-file" accept=".pdf,application/pdf,image/*,.doc,.docx,.txt,.fdx"></label>
+          <label class="f"><span>What is it?</span><select id="up-kind">
+            <option value="screenplay">Screenplay</option><option value="treatment">Treatment / synopsis</option>
+            <option value="schedule">Schedule</option><option value="budget">Budget</option>
+            <option value="moodboard">Moodboard / pictures</option><option value="other">Other document</option></select></label>
+          <label class="f"><span>Or a link instead of a file (Google Drive, YouTube, Vimeo…)</span><input type="url" id="up-link" placeholder="https://…"></label>
+          <label class="f"><span>Title</span><input type="text" id="up-name" placeholder="e.g. Blood Coltan — draft 3"></label>
+          <div class="proj__upbtns"><button class="btn btn--gold" type="button" id="up-go">Add to the project</button><button class="link" type="button" id="up-cancel">Cancel</button></div>
+          <p class="hint" id="up-status"></p>
+        </div>
+        <div class="files" id="files"></div>
+      </section>
+
+      <!-- READER -->
+      <section class="reader" id="reader" hidden>
+        <div class="reader__bar">
+          <button class="btn btn--ghost btn--sm" type="button" id="rd-back">← Back</button>
+          <strong id="rd-title"></strong>
+          <span class="muted small" id="rd-pages"></span>
+          <div class="reader__zoom">
+            <button class="btn btn--ghost btn--sm" type="button" id="rd-out" aria-label="Smaller">−</button>
+            <button class="btn btn--ghost btn--sm" type="button" id="rd-in" aria-label="Bigger">+</button>
+            <a class="btn btn--ghost btn--sm" id="rd-dl" download>Download</a>
+          </div>
+        </div>
+        <div class="reader__pages" id="rd-body"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/team/team.js?v=3"></script>
+</body>
+</html>

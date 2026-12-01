@@ -1,95 +1,412 @@
 {
   "brand": {
-    "logo": "assets/Simba film.png",
-    "name": "Simba Films"
+    "name": "Simba Films",
+    "logo": "assets/img/logo-simba-films.webp"
   },
-
-  "backgrounds": [
-    { "src": "assets/D1.png", "alt": "Still D1" },
-    { "src": "assets/L+.png", "alt": "Still L+" },
-    { "src": "assets/BC1.png", "alt": "Still BC1" },
-    { "src": "assets/S1.png", "alt": "Still S1" },
-    { "src": "assets/BC3.png", "alt": "Still BC3" },
-    { "src": "assets/D2.png", "alt": "Still D2" },
-    { "src": "assets/J2.png", "alt": "Still J2" }
-  ],
-
-  "hero": {
-    "headline": "Where stories <span class='highlight'>roar</span> to life.",
-    "lede": "I'm <strong>Derek Simba</strong>, filmmaker and <strong>creative director</strong> behind <strong>Simba Films</strong>. I craft narratives and documentaries across Africa and Europe.",
-    "ctaProjects": "View projects",
-    "ctaReel": "Watch the showreel",
-    "base": "Switzerland",
-    "langs": "EN • FR • SW",
-    "image": "assets/hero/02.JPG",
-    "gallery": [
-      "assets/hero/05.JPG",
-      "assets/hero/02.JPG",
-      "assets/hero/Sans titre-1 copie.JPG"
-    ],
-    "kenBurns": true,
-    "interval": 3500
-  },
-
-  "reels": [
+  "defaultLang": "en",
+  "languages": [
     {
-      "title": "Main Showreel",
-      "platform": "youtube",
-      "youtubeId": "d7aq82URjIk",
-      "params": "rel=0&modestbranding=1"
+      "code": "en",
+      "label": "English",
+      "flag": "gb"
     },
     {
-      "title": "Documentary Reel",
-      "platform": "vimeo",
-      "vimeoId": "123456789",
-      "params": "title=0&byline=0&portrait=0"
+      "code": "ln",
+      "label": "Lingála",
+      "flag": "cd"
     },
     {
-      "title": "Commercial Reel",
-      "platform": "youtube",
-      "youtubeId": "AwO_hZ02W-4",
-      "params": "rel=0&modestbranding=1"
+      "code": "sw",
+      "label": "Kiswahili",
+      "flag": "tz"
+    },
+    {
+      "code": "fr",
+      "label": "Français",
+      "flag": "fr"
     }
   ],
-
+  "hero": {
+    "video": "",
+    "poster": "assets/img/stills/blood-coltan-fire.webp",
+    "slides": [
+      "assets/img/stills/blood-coltan-fire.webp",
+      "assets/img/stills/red-circle.webp",
+      "assets/img/stills/red-light.webp",
+      "assets/img/stills/blood-coltan-mine.webp",
+      "assets/img/stills/headlights.webp",
+      "assets/img/stills/interview.webp"
+    ],
+    "interval": 5000
+  },
+  "about": {
+    "portraits": [
+      "assets/img/portraits/derek-1.webp",
+      "assets/img/portraits/derek-2.webp",
+      "assets/img/portraits/derek-3.webp"
+    ]
+  },
+  "stats": [
+    {
+      "value": "35'",
+      "label": {
+        "en": "Running time on screen",
+        "ln": "Ntango ya ba filme",
+        "sw": "Muda wa filamu",
+        "fr": "Minutes à l'écran"
+      }
+    },
+    {
+      "value": "2",
+      "label": {
+        "en": "Countries of activity",
+        "ln": "Mikili tosalaka",
+        "sw": "Nchi tunazofanyia kazi",
+        "fr": "Pays d'activité"
+      }
+    },
+    {
+      "value": "4",
+      "label": {
+        "en": "Languages",
+        "ln": "Minoko",
+        "sw": "Lugha",
+        "fr": "Langues"
+      }
+    }
+  ],
   "projects": [
     {
       "title": "Blood Coltan",
-      "image": "assets/projects/Blood Coltan visual.jpg",
-      "watchUrl": "https://youtu.be/28HLqKPkrJY",
-      "summary": "Un drame tendu sur la corruption, la trahison et le coût humain de l’exploitation minière.",
-      "tags": ["Short • 35'", "Drama", "2025"],
-      "cta1": { "label": "TRAILER", "url": "#" },
-      "cta2": { "label": "Press Kit (PDF)", "url": "#" }
+      "image": "assets/img/stills/blood-coltan-mine.webp",
+      "tags": [
+        "Short · 35'",
+        "Drama",
+        "2025"
+      ],
+      "status": "released",
+      "summary": {
+        "en": "A tense drama about corruption, betrayal and the human cost of mining.",
+        "ln": "Drame ya makasi na ntina ya corruption, bokosi mpe mpasi ya bato na ba mine.",
+        "sw": "Tamthilia kali kuhusu rushwa, usaliti na gharama ya kibinadamu ya uchimbaji madini.",
+        "fr": "Un drame tendu sur la corruption, la trahison et le coût humain de l'exploitation minière."
+      },
+      "video": "https://youtu.be/28HLqKPkrJY"
     },
     {
       "title": "Montricher : Montraid'Union",
-      "image": "assets/projects/montricher.png",
-      "watchUrl": "https://youtu.be/OOHewxo0jEg",
-      "summary": "Court documentaire avec Montraid'Union, une association locale qui recrée du lien social avec les aînés.",
-      "tags": ["Documentary", "2024", "Switzerland"],
-      "cta1": { "label": "Doc", "url": "#" },
-      "cta2": { "label": "Case Study", "url": "#" }
+      "image": "assets/img/projects/montricher.webp",
+      "tags": [
+        "Documentary",
+        "2024",
+        "Switzerland"
+      ],
+      "status": "released",
+      "summary": {
+        "en": "A short documentary with Montraid'Union, a local association rebuilding social ties with older people.",
+        "ln": "Documentaire mokuse elongo na Montraid'Union, lisanga ya mboka oyo ezongisaka boyokani na bankulutu.",
+        "sw": "Makala fupi pamoja na Montraid'Union, chama cha mtaa kinachorejesha mshikamano wa kijamii na wazee.",
+        "fr": "Court documentaire avec Montraid'Union, une association locale qui recrée du lien social avec les aînés."
+      },
+      "video": "https://youtu.be/OOHewxo0jEg"
     },
     {
-      "title": "Upcoming Projects",
-      "image": "assets/projects/upcoming.svg",
-      "watchUrl": "",
-      "summary": "Une histoire de survie, d’identité et de réinvention à...",
-      "tags": ["Fiction", "In development", "Switzerland"],
-      "cta1": { "label": "Lookbook", "url": "#" },
-      "cta2": { "label": "Pitch Deck", "url": "#" }
+      "title": {
+        "en": "Upcoming fiction",
+        "ln": "Fiction ezali koya",
+        "sw": "Hadithi inayokuja",
+        "fr": "Fiction à venir"
+      },
+      "image": "",
+      "tags": [
+        "Fiction",
+        "Switzerland"
+      ],
+      "status": "upcoming",
+      "summary": {
+        "en": "A story of survival, identity and reinvention.",
+        "ln": "Lisolo ya kobika, ya bomoto mpe ya kobanda sika.",
+        "sw": "Hadithi ya kuishi, utambulisho na kujianza upya.",
+        "fr": "Une histoire de survie, d'identité et de réinvention."
+      },
+      "video": ""
     }
   ],
-
- "socials": [
-  { "platform": "instagram", "url": "https://instagram.com/derek_simba" },
-  { "platform": "tiktok", "url": "https://tiktok.com/@dereksimba01" },
-  { "platform": "facebook", "url": "https://facebook.com/derekshotit" },
-  { "platform": "email", "url": "dereksimba@simbafilms.org" }
-],
-
+  "reels": [
+    {
+      "title": {
+        "en": "Main Showreel",
+        "ln": "Showreel monene",
+        "sw": "Showreel kuu",
+        "fr": "Showreel principal"
+      },
+      "video": "https://youtu.be/d7aq82URjIk",
+      "thumbnail": "",
+      "category": "Showreel"
+    },
+    {
+      "title": {
+        "en": "Commercial Reel",
+        "ln": "Reel ya publicité",
+        "sw": "Reel ya matangazo",
+        "fr": "Reel publicitaire"
+      },
+      "video": "https://youtu.be/AwO_hZ02W-4",
+      "thumbnail": "",
+      "category": "Commercial"
+    }
+  ],
+  "news": [
+    {
+      "date": "2026-12-01",
+      "image": "assets/img/stills/blood-coltan-fire.webp",
+      "link": "",
+      "title": {
+        "en": "A new home for Simba Films",
+        "ln": "Site sika ya Simba Films",
+        "sw": "Tovuti mpya ya Simba Films",
+        "fr": "Un nouveau site pour Simba Films"
+      },
+      "text": {
+        "en": "Our new website is live, in English, Lingala, Swahili and French.",
+        "ln": "Site na biso ya sika ebimi, na Lingelesi, Lingála, Kiswahili mpe Lifalanse.",
+        "sw": "Tovuti yetu mpya iko hewani, kwa Kiingereza, Kilingala, Kiswahili na Kifaransa.",
+        "fr": "Notre nouveau site est en ligne, en anglais, lingala, swahili et français."
+      }
+    }
+  ],
+  "socials": [
+    {
+      "platform": "instagram",
+      "url": "https://instagram.com/derek_simba"
+    },
+    {
+      "platform": "tiktok",
+      "url": "https://tiktok.com/@dereksimba01"
+    },
+    {
+      "platform": "facebook",
+      "url": "https://facebook.com/derekshotit"
+    },
+    {
+      "platform": "x",
+      "url": "https://x.com/DerekSimba94"
+    }
+  ],
   "contact": {
-    "email": "dereksimba@simbafilms.org"
-  }
+    "email": "dereksimba@simbafilms.org",
+    "locations": {
+      "en": "Switzerland · DR Congo",
+      "ln": "Suisse · RD Congo",
+      "sw": "Uswisi · DR Kongo",
+      "fr": "Suisse · RD Congo"
+    }
+  },
+  "i18n": {
+    "en": {
+      "nav.about": "About",
+      "nav.work": "Projects",
+      "nav.reel": "Showreel",
+      "nav.news": "News",
+      "nav.contact": "Contact",
+      "hero.kicker": "Film production · Switzerland · DR Congo",
+      "hero.headline": "Where stories <em>roar</em> to life.",
+      "hero.lede": "I'm <strong>Derek Simba</strong>, filmmaker and creative director behind <strong>Simba Films</strong>. I craft fiction and documentaries across Africa and Europe.",
+      "hero.ctaProjects": "View projects",
+      "hero.ctaReel": "Watch the showreel",
+      "hero.scroll": "Scroll",
+      "about.kicker": "The studio",
+      "about.title": "Cinema with a heartbeat.",
+      "about.text": "Simba Films blends cinematic visuals with authentic, human storytelling. We work with producers and crews worldwide on short films, documentaries and branded content.",
+      "about.s1": "Directing · Writing · Producing",
+      "about.s2": "Fiction · Documentary · Branded",
+      "about.s3": "Post: Premiere Pro · DaVinci Resolve",
+      "about.cta": "Request a quote",
+      "work.kicker": "Filmography",
+      "work.title": "Selected projects",
+      "work.watch": "Watch",
+      "work.dev": "In development",
+      "reel.kicker": "In motion",
+      "reel.title": "Showreel",
+      "news.kicker": "Latest",
+      "news.title": "News",
+      "news.read": "Read more",
+      "contact.kicker": "Contact",
+      "contact.title": "Let's work together.",
+      "contact.text": "Tell me about your project. I'll come back to you with ideas, timelines and a budget estimate.",
+      "contact.emailLabel": "Email",
+      "contact.locLabel": "Locations",
+      "form.name": "Full name",
+      "form.namePh": "Your full name",
+      "form.email": "Email address",
+      "form.emailPh": "you@example.com",
+      "form.msg": "Your project",
+      "form.msgPh": "What can we create together?",
+      "form.extra": "Optional: share your timeline, location and a rough budget range.",
+      "form.send": "Send message",
+      "footer.rights": "All rights reserved.",
+      "nav.home": "Home",
+      "work.all": "All",
+      "work.released": "Released",
+      "work.upcoming": "Upcoming",
+      "modal.close": "Close",
+      "reel.play": "Play",
+      "reel.open": "Open on Mwinda Prime",
+      "scene.next": "Next"
+    },
+    "ln": {
+      "nav.about": "Biso",
+      "nav.work": "Misala",
+      "nav.reel": "Showreel",
+      "nav.news": "Sango",
+      "nav.contact": "Benga biso",
+      "hero.kicker": "Bosali ba filme · Suisse · RD Congo",
+      "hero.headline": "Esika masolo <em>enguluma</em> na bomoi.",
+      "hero.lede": "Nazali <strong>Derek Simba</strong>, mosali ya ba filme mpe mokambi ya makanisi ya <strong>Simba Films</strong>. Nasalaka ba filme mpe ba documentaire na Afrika mpe na Erópa.",
+      "hero.ctaProjects": "Tala misala",
+      "hero.ctaReel": "Tala showreel",
+      "hero.scroll": "Kita",
+      "about.kicker": "Studio",
+      "about.title": "Sinema oyo ezali na motema.",
+      "about.text": "Simba Films esangisaka bilili kitoko ya sinema na masolo ya solo ya bato. Tosalaka elongo na ba producteur mpe ba équipe na mokili mobimba: ba filme mikuse, ba documentaire mpe ba publicité.",
+      "about.s1": "Kokamba · Kokoma · Kobimisa",
+      "about.s2": "Fiction · Documentaire · Publicité",
+      "about.s3": "Post: Premiere Pro · DaVinci Resolve",
+      "about.cta": "Senga ntalo",
+      "work.kicker": "Ba filme",
+      "work.title": "Misala na biso",
+      "work.watch": "Tala",
+      "work.dev": "Ezali kosalema",
+      "reel.kicker": "Na mobulu",
+      "reel.title": "Showreel",
+      "news.kicker": "Ya sika",
+      "news.title": "Sango",
+      "news.read": "Tanga mingi",
+      "contact.kicker": "Benga biso",
+      "contact.title": "Tosala elongo.",
+      "contact.text": "Yebisa ngai mosala na yo. Nakozongisela yo makanisi, ntango mpe ntalo oyo ekoki.",
+      "contact.emailLabel": "Email",
+      "contact.locLabel": "Bisika",
+      "form.name": "Kombo mobimba",
+      "form.namePh": "Kombo na yo",
+      "form.email": "Email",
+      "form.emailPh": "yo@example.com",
+      "form.msg": "Mosala na yo",
+      "form.msgPh": "Nini tokoki kosala elongo?",
+      "form.extra": "Soki olingi: ntango, esika mpe mbongo oyo okanisi.",
+      "form.send": "Tinda",
+      "footer.rights": "Makoki nyonso ebatelami.",
+      "nav.home": "Ebandeli",
+      "work.all": "Nyonso",
+      "work.released": "Ebimi",
+      "work.upcoming": "Ezali koya",
+      "modal.close": "Kanga",
+      "reel.play": "Tala",
+      "reel.open": "Fungola na Mwinda Prime",
+      "scene.next": "Oyo elandi"
+    },
+    "sw": {
+      "nav.about": "Kuhusu",
+      "nav.work": "Kazi zetu",
+      "nav.reel": "Showreel",
+      "nav.news": "Habari",
+      "nav.contact": "Wasiliana",
+      "hero.kicker": "Utayarishaji wa filamu · Uswisi · DR Kongo",
+      "hero.headline": "Mahali hadithi <em>zinanguruma</em> kwa uhai.",
+      "hero.lede": "Mimi ni <strong>Derek Simba</strong>, mtengenezaji filamu na mkurugenzi wa ubunifu wa <strong>Simba Films</strong>. Ninatengeneza filamu na makala barani Afrika na Ulaya.",
+      "hero.ctaProjects": "Tazama kazi",
+      "hero.ctaReel": "Tazama showreel",
+      "hero.scroll": "Shuka",
+      "about.kicker": "Studio",
+      "about.title": "Sinema yenye mapigo ya moyo.",
+      "about.text": "Simba Films inachanganya picha za kisinema na usimulizi halisi wa kibinadamu. Tunashirikiana na watayarishaji na timu duniani kote kwa filamu fupi, makala na matangazo.",
+      "about.s1": "Uongozaji · Uandishi · Utayarishaji",
+      "about.s2": "Hadithi · Makala · Matangazo",
+      "about.s3": "Uhariri: Premiere Pro · DaVinci Resolve",
+      "about.cta": "Omba bei",
+      "work.kicker": "Filamu",
+      "work.title": "Kazi teule",
+      "work.watch": "Tazama",
+      "work.dev": "Inaandaliwa",
+      "reel.kicker": "Kwa mwendo",
+      "reel.title": "Showreel",
+      "news.kicker": "Mpya",
+      "news.title": "Habari",
+      "news.read": "Soma zaidi",
+      "contact.kicker": "Wasiliana",
+      "contact.title": "Tufanye kazi pamoja.",
+      "contact.text": "Niambie kuhusu mradi wako. Nitakurudia na mawazo, ratiba na makadirio ya bajeti.",
+      "contact.emailLabel": "Barua pepe",
+      "contact.locLabel": "Maeneo",
+      "form.name": "Jina kamili",
+      "form.namePh": "Jina lako kamili",
+      "form.email": "Barua pepe",
+      "form.emailPh": "wewe@example.com",
+      "form.msg": "Mradi wako",
+      "form.msgPh": "Tunaweza kuunda nini pamoja?",
+      "form.extra": "Hiari: ratiba, mahali na kiwango cha bajeti.",
+      "form.send": "Tuma ujumbe",
+      "footer.rights": "Haki zote zimehifadhiwa.",
+      "nav.home": "Mwanzo",
+      "work.all": "Zote",
+      "work.released": "Zilizotoka",
+      "work.upcoming": "Zinazokuja",
+      "modal.close": "Funga",
+      "reel.play": "Cheza",
+      "reel.open": "Fungua kwenye Mwinda Prime",
+      "scene.next": "Inayofuata"
+    },
+    "fr": {
+      "nav.about": "Le studio",
+      "nav.work": "Projets",
+      "nav.reel": "Showreel",
+      "nav.news": "Actualités",
+      "nav.contact": "Contact",
+      "hero.kicker": "Production cinéma · Suisse · RD Congo",
+      "hero.headline": "Là où les histoires <em>rugissent</em>.",
+      "hero.lede": "Je suis <strong>Derek Simba</strong>, réalisateur et directeur créatif de <strong>Simba Films</strong>. Je crée des fictions et des documentaires entre l'Afrique et l'Europe.",
+      "hero.ctaProjects": "Voir les projets",
+      "hero.ctaReel": "Voir le showreel",
+      "hero.scroll": "Défiler",
+      "about.kicker": "Le studio",
+      "about.title": "Un cinéma qui a du cœur.",
+      "about.text": "Simba Films mêle images cinématographiques et récits humains authentiques. Nous travaillons avec des producteurs et des équipes du monde entier sur des courts métrages, des documentaires et du contenu de marque.",
+      "about.s1": "Réalisation · Écriture · Production",
+      "about.s2": "Fiction · Documentaire · Marque",
+      "about.s3": "Post : Premiere Pro · DaVinci Resolve",
+      "about.cta": "Demander un devis",
+      "work.kicker": "Filmographie",
+      "work.title": "Projets choisis",
+      "work.watch": "Regarder",
+      "work.dev": "En développement",
+      "reel.kicker": "En mouvement",
+      "reel.title": "Showreel",
+      "news.kicker": "À la une",
+      "news.title": "Actualités",
+      "news.read": "Lire la suite",
+      "contact.kicker": "Contact",
+      "contact.title": "Travaillons ensemble.",
+      "contact.text": "Parlez-moi de votre projet. Je reviens vers vous avec des idées, un calendrier et une estimation du budget.",
+      "contact.emailLabel": "E-mail",
+      "contact.locLabel": "Lieux",
+      "form.name": "Nom complet",
+      "form.namePh": "Votre nom complet",
+      "form.email": "Adresse e-mail",
+      "form.emailPh": "vous@exemple.com",
+      "form.msg": "Votre projet",
+      "form.msgPh": "Que pouvons-nous créer ensemble ?",
+      "form.extra": "Facultatif : calendrier, lieu et fourchette de budget.",
+      "form.send": "Envoyer",
+      "footer.rights": "Tous droits réservés.",
+      "nav.home": "Accueil",
+      "work.all": "Tous",
+      "work.released": "Sortis",
+      "work.upcoming": "À venir",
+      "modal.close": "Fermer",
+      "reel.play": "Lire",
+      "reel.open": "Ouvrir sur Mwinda Prime",
+      "scene.next": "Suivant"
+    }
+  },
+  "videoSourcesHelp": "video accepts: YouTube link, Vimeo link, Mwinda Prime / Mux link (https://stream.mux.com/ID or mux:ID), or a direct .mp4/.webm link (e.g. from Cloudflare R2). A mwindaprime.com page link opens Mwinda Prime."
 }
