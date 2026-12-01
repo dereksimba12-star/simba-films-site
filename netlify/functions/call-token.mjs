@@ -8,7 +8,7 @@
      JAAS_KEY_ID       the API key ID from JaaS (with or without the "AppID/" in front)
      JAAS_PRIVATE_KEY  the private key text (-----BEGIN PRIVATE KEY----- ...)
    ========================================================= */
-import { createSign } from 'node:crypto';
+import { createSign, createPrivateKey } from 'node:crypto';
 
 const FIREBASE_API_KEY = 'AIzaSyDEOMcvIohuR8pTVw3NArXsJeflZd6VxWM';
 const FIRESTORE = 'https://firestore.googleapis.com/v1/projects/simba-films-8ce48/databases/(default)/documents';
@@ -23,7 +23,7 @@ export default async (req) => {
 
   const appId = (process.env.JAAS_APP_ID || '').trim();
   let kid = (process.env.JAAS_KEY_ID || '').trim();
-  const privateKey = (process.env.JAAS_PRIVATE_KEY || '').replace(/\\n/g, '\n').trim();
+  const privateKey = fixPem(process.env.JAAS_PRIVATE_KEY || '');
   if (!appId || !kid || !privateKey) return json(501, { error: 'not_configured' });
   if (!kid.includes('/')) kid = `${appId}/${kid}`;
 
@@ -63,10 +63,21 @@ export default async (req) => {
   };
   const data = `${b64url(JSON.stringify(header))}.${b64url(JSON.stringify(payload))}`;
   let signature;
-  try { signature = createSign('RSA-SHA256').update(data).sign(privateKey); }
+  try { signature = createSign('RSA-SHA256').update(data).sign(createPrivateKey(privateKey)); }
   catch (e) { return json(500, { error: 'bad_private_key' }); }
 
   return json(200, { jwt: `${data}.${b64url(signature)}`, appId, roomName: `${appId}/${roomName}` });
 };
+
+// A key pasted into a one-line box loses its line breaks ("-----BEGIN ... KEY----- MIIE... -----END ... KEY-----").
+// Rebuild a clean PEM: header, base64 body in 64-character lines, footer.
+function fixPem(raw) {
+  const text = String(raw).replace(/\\n/g, '\n').trim();
+  const m = text.match(/-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-----/);
+  if (!m) return text;
+  const label = m[1].trim();
+  const body = m[2].replace(/[^A-Za-z0-9+/=]/g, '');
+  return `-----BEGIN ${label}-----\n${body.match(/.{1,64}/g).join('\n')}\n-----END ${label}-----\n`;
+}
 
 export const config = { path: '/api/call-token' };
