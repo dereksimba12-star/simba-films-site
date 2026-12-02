@@ -222,3 +222,11 @@ html[data-theme="yellow"] .chan__dot { background: #000; box-shadow: none; }
 
 html[data-theme="yellow"] .avatar { color: #000; text-shadow: none; }
 html[data-theme="yellow"] .badge-n { background: #000; color: #f6cf4a; }
+
+/* guests: no link on the logo; room choice on requests; move/remove */
+.ts.is-guest .side__brand { pointer-events: none; cursor: default; }
+.req__room { gap: 4px; }
+.req__room select { padding: 7px 9px; font-size: 14px; }
+.guest-acts { margin-left: auto; display: flex; gap: 10px; }
+#del-channel { white-space: nowrap; }
+@media (max-width: 860px) { #del-channel { min-height: 40px; padding: 0 10px; font-size: 10px; } }

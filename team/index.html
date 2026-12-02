@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Source+Sans+3:wght@400;600&display=swap">
   <script src="/admin/theme.js?v=2"></script>
   <link rel="stylesheet" href="/admin/admin.css?v=4">
-  <link rel="stylesheet" href="/team/team.css?v=5">
+  <link rel="stylesheet" href="/team/team.css?v=6">
 </head>
 <body class="team-body">
   <!-- LOGIN -->
@@ -124,6 +124,7 @@
           <p class="muted small" id="chan-desc"></p>
         </div>
         <div class="chan-actions">
+          <button class="btn btn--danger btn--sm" type="button" id="del-channel" hidden>Delete channel</button>
           <span class="live-pill" id="live-pill" hidden><i></i><span></span></span>
           <button class="btn btn--gold" type="button" id="join">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 10l5-3v10l-5-3v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z" fill="currentColor"/></svg>
@@ -244,6 +245,16 @@
     </form>
   </dialog>
 
+  <!-- Move a guest to another room -->
+  <dialog class="dlg" id="move-guest">
+    <form method="dialog" class="dlg__box">
+      <h2>Move guest</h2>
+      <p class="muted small" id="mg-text"></p>
+      <label class="f"><span>Move to</span><select id="mg-room"></select></label>
+      <div class="dlg__btns"><button class="btn btn--ghost" value="cancel" type="submit" formnovalidate>Cancel</button><button class="btn btn--gold" type="button" id="mg-go">Move</button></div>
+    </form>
+  </dialog>
+
   <!-- Invite a guest -->
   <dialog class="dlg" id="ginv">
     <form method="dialog" class="dlg__box" id="ginv-form">
@@ -259,6 +270,6 @@
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="/team/team.js?v=5"></script>
+  <script type="module" src="/team/team.js?v=6"></script>
 </body>
 </html>

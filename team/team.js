@@ -28,7 +28,7 @@ const db = getFirestore(app);
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const initials = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+const initials = (n) => (String(n || '').match(/\p{L}+/gu) || ['?']).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 const LIVE_MS = 2.5 * 60 * 1000;   // a presence older than this = offline / not in the call
 const PERM_DEFAULTS = { call: true, chat: true, admitGuests: true, upload: false };
 const COLORS = ['#e5484d', '#f76b15', '#d4a23a', '#46a758', '#12a594', '#0090ff', '#3e63dd', '#8e4ec6', '#d6409f', '#ad7f58', '#5b5bd6', '#29a383'];
@@ -243,6 +243,10 @@ function enterGuest(user, g) {
   history.replaceState(null, '', location.pathname + '#' + g.room);
   applyMe();
   $('#me-btn').disabled = true;
+  $('#settings-btn').hidden = true;
+  const brand = $('.ts__top .side__brand');
+  brand.removeAttribute('href'); brand.removeAttribute('target');
+  brand.setAttribute('aria-disabled', 'true'); brand.tabIndex = -1;
   show('#app');
   startGuest(g);
 }
@@ -252,6 +256,7 @@ function enterGuest(user, g) {
    ========================================================= */
 let started = false;
 let pendingProject = null;
+const PROTECTED = ['general', 'production'];   // these rooms always stay
 const firstChannel = () => { const c = channels.find((x) => !x.project); return c && c.id; };
 
 function start() {
@@ -260,6 +265,9 @@ function start() {
   onSnapshot(query(collection(db, 'channels'), orderBy('order')), (snap) => {
     channels = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     channels.forEach(watchLatest);
+    if (current && view === 'chat' && !channels.find((c) => c.id === current) && !library.find((p) => p.id === current)) {
+      toast('This channel was deleted.'); openChannel(firstChannel());
+    }
     if (!current) {
       const h = location.hash.slice(1);
       if (h.startsWith('p/')) { pendingProject = h.slice(2); }
@@ -302,6 +310,8 @@ function start() {
   });
 
   $('#new-channel').addEventListener('click', createChannel);
+  $('#del-channel').addEventListener('click', deleteChannel);
+  $('#mg-go').addEventListener('click', moveGuest);
   $('#new-project').addEventListener('click', () => projectForm(null));
   $('#new-guest').addEventListener('click', openGuestInvite);
   $('#me-btn').addEventListener('click', openProfile);
@@ -311,11 +321,38 @@ function start() {
 
 function startGuest(g) {
   if (started) return; started = true;
-  getDoc(doc(db, 'channels', g.room)).then((s) => {
-    if (s.exists()) channels = [{ id: g.room, ...s.data() }];
-    openChannel(g.room);
-  }).catch(() => openChannel(g.room));
+  guestOpenRoom(g.room);
   setupCommon();
+  // the team can move the guest to another room, or end the access
+  onSnapshot(doc(db, 'guests', me.uid), async (s) => {
+    if (!s.exists() || (s.data().expires && s.data().expires.toMillis() < Date.now())) return guestEnded();
+    const room = s.data().room;
+    if (room && room !== me.room) {
+      me.room = room;
+      if (call) await leaveCall();
+      guestOpenRoom(room);
+      toast('The team moved you to another conversation.');
+    }
+  }, () => {});
+}
+function guestOpenRoom(room) {
+  history.replaceState(null, '', location.pathname + '#' + room);
+  getDoc(doc(db, 'channels', room)).then((s) => {
+    channels = s.exists() ? [{ id: room, ...s.data() }] : [];
+    openChannel(room);
+  }).catch(() => openChannel(room));
+}
+let guestDone = false;
+async function guestEnded() {
+  if (guestDone) return; guestDone = true;
+  if (unsubMsgs) unsubMsgs();
+  if (unsubReads) unsubReads();
+  await leaveCall().catch(() => {});
+  show('#guest-wait');
+  $('#gw-title').textContent = 'Thank you';
+  $('#gw-spin').hidden = true;
+  $('#gw-text').textContent = 'Your guest access has ended. Thank you for your time with Simba Films.';
+  setTimeout(() => signOut(auth).catch(() => {}), 1500);
 }
 
 function setupCommon() {
@@ -372,6 +409,7 @@ function openChannel(id) {
   const c = channels.find((x) => x.id === id) || { name: id };
   const proj = c.project && library.find((p) => p.id === c.project);
   $('#chan-title').textContent = proj ? `${proj.title} · chat` : '# ' + (c.name || id);
+  $('#del-channel').hidden = me.guest || !isEditor() || PROTECTED.includes(id) || !!c.project;
   $('#chan-desc').textContent = me.guest ? 'You are a guest in this conversation' : proj ? 'Project chat' : (c.description || '');
   renderChannels();
   renderPresence();
@@ -589,14 +627,19 @@ function renderGuests() {
   $('#req-count').hidden = !n; $('#req-count').textContent = n;
   $('#requests').innerHTML = requests.map((r) => `<li class="req">
       <b>${esc(r.name)}</b><small>wants to join ${esc(roomLabel(r.room))}${r.email ? ' · ' + esc(r.email) : ''}</small>
+      <label class="f req__room"><span>Let in to</span><select data-room-for="${esc(r.id)}">${roomOptions(r.room)}</select></label>
       <div class="req__btns"><button class="btn btn--join btn--sm" type="button" data-allow="${esc(r.id)}">Allow</button><button class="btn btn--ghost btn--sm" type="button" data-decline="${esc(r.id)}">Decline</button></div>
     </li>`).join('');
   const now = Date.now();
   const active = guests.filter((g) => g.expires && g.expires.toMillis() > now);
   $('#guest-list').innerHTML = active.length ? active.map((g) => `<li class="${isOnline(g.id) ? 'is-online' : ''}">${avatarHTML(g.id, g.name, 'avatar--sm', '', '#8a8070')}<span>${esc(g.name)} <span class="muted small">${esc(roomLabel(g.room))}</span></span>
-      <button class="link small remove" type="button" data-unguest="${esc(g.id)}">Remove</button></li>`).join('')
+      <span class="guest-acts"><button class="link small" type="button" data-move="${esc(g.id)}">Move</button><button class="link small" type="button" data-unguest="${esc(g.id)}">Remove</button></span></li>`).join('')
     : (n ? '' : '<li class="muted small">No guests</li>');
-  $$('[data-allow]').forEach((b) => b.addEventListener('click', () => allowGuest(requests.find((r) => r.id === b.dataset.allow))));
+  $$('[data-allow]').forEach((b) => b.addEventListener('click', () => {
+    const sel = $(`[data-room-for="${CSS.escape(b.dataset.allow)}"]`);
+    allowGuest(requests.find((r) => r.id === b.dataset.allow), sel && sel.value);
+  }));
+  $$('[data-move]').forEach((b) => b.addEventListener('click', () => openMoveGuest(guests.find((g) => g.id === b.dataset.move))));
   $$('[data-decline]').forEach((b) => b.addEventListener('click', async () => {
     try { await setDoc(doc(db, 'joinRequests', b.dataset.decline), { status: 'declined' }, { merge: true }); } catch (e) { fail(e); }
   }));
@@ -610,8 +653,9 @@ function renderGuests() {
   }));
 }
 
-async function allowGuest(r) {
+async function allowGuest(r, roomChoice) {
   if (!r) return;
+  if (roomChoice && roomChoice !== r.room) r = { ...r, room: roomChoice };
   try {
     const days = Math.min(Math.max(Number(r.days) || 7, 1), 60);
     await setDoc(doc(db, 'guests', r.id), {
@@ -1266,4 +1310,57 @@ async function playVoice(btn) {
     btn.disabled = false; btn.innerHTML = PLAY_ICON;
     toast('Could not play this voice note.', true);
   }
+}
+
+/* =========================================================
+   ROOMS: delete finished channels, move guests
+   ========================================================= */
+function roomOptions(selected) {
+  const rooms = channels.filter((c) => !c.project).map((c) => [c.id, '#' + (c.name || c.id)])
+    .concat(library.map((p) => [p.id, p.title + ' (project)']));
+  return rooms.map(([v, l]) => `<option value="${esc(v)}"${v === selected ? ' selected' : ''}>${esc(l)}</option>`).join('');
+}
+
+async function deleteChannel() {
+  const id = current;
+  const c = channels.find((x) => x.id === id);
+  if (!c || PROTECTED.includes(id) || c.project || !isEditor()) return;
+  const inside = guests.filter((g) => g.room === id && g.expires && g.expires.toMillis() > Date.now());
+  const warn = inside.length ? `\n\n${inside.length} guest(s) are in this channel and will lose access. To keep them, click Cancel and use "Move" first.` : '';
+  if (!confirm(`Delete the channel #${c.name || id} and its messages? This cannot be undone.${warn}`)) return;
+  try {
+    if (call && call.channel === id) await leaveCall();
+    for (const g of inside) {
+      await deleteDoc(doc(db, 'guests', g.id)).catch(() => {});
+      await deleteDoc(doc(db, 'joinRequests', g.id)).catch(() => {});
+    }
+    if (me.role === 'owner') {
+      const msgs = (await getDocs(collection(db, 'channels', id, 'messages'))).docs;
+      for (const d of msgs) await deleteDoc(d.ref).catch(() => {});
+    }
+    await deleteDoc(doc(db, 'channels', id));
+    if (latestUnsubs[id]) { latestUnsubs[id](); delete latestUnsubs[id]; }
+    toast(`#${c.name || id} deleted.`);
+    openChannel(firstChannel());
+  } catch (e) { fail(e); }
+}
+
+let moving = null;
+function openMoveGuest(g) {
+  if (!g) return;
+  moving = g;
+  $('#mg-text').textContent = `${g.name} is now in ${roomLabel(g.room)}. Choose the conversation they should be in. They will be moved right away.`;
+  $('#mg-room').innerHTML = roomOptions(g.room);
+  $('#move-guest').showModal();
+}
+async function moveGuest() {
+  const g = moving; const room = $('#mg-room').value;
+  if (!g || !room) return;
+  if (room === g.room) { $('#move-guest').close(); return; }
+  try {
+    await setDoc(doc(db, 'guests', g.id), { room }, { merge: true });
+    send(room, `${g.name} (guest) was moved here by ${me.name}.`, 'system').catch(() => {});
+    $('#move-guest').close();
+    toast(`${g.name} moved to ${roomLabel(room)}.`);
+  } catch (e) { fail(e); }
 }
