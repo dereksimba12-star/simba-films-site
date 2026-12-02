@@ -78,9 +78,9 @@ const SCHEMAS = {
 
 const SETTINGS_FIELDS = [
   { k: 'hero.video', l: 'Top of the page — video', t: 'url', h: 'A short silent .mp4 link (e.g. from Cloudflare R2). Leave empty to show the pictures below.' },
-  { k: 'hero.slides', l: 'Top of the page — pictures', t: 'lines', h: 'One picture link per line. They change one after another.' },
+  { k: 'hero.slides', l: 'Top of the page — pictures', t: 'lines', images: true, h: 'One picture link per line. They change one after another.' },
   { k: 'hero.interval', l: 'Time per picture (milliseconds)', t: 'number', h: '5000 = 5 seconds' },
-  { k: 'portraits', l: '"The studio" — portraits', t: 'lines', h: 'One picture link per line.' },
+  { k: 'portraits', l: '"The studio" — portraits', t: 'lines', images: true, h: 'One picture link per line.' },
   { k: 'stats', l: 'Numbers', t: 'list', sub: [{ k: 'value', l: 'Number', t: 'text' }, { k: 'label', l: 'Label', t: 'i18n' }] },
   { k: 'contact.email', l: 'Contact email', t: 'text' },
   { k: 'contact.locations', l: 'Locations', t: 'i18n' },
@@ -88,10 +88,22 @@ const SETTINGS_FIELDS = [
   { k: 'defaultLang', l: 'Main language', t: 'select', o: LANGS }
 ];
 
+const PEOPLE_FIELDS = [
+  { k: 'people', l: 'Directors, producers and crew', t: 'list', rowTitle: (r) => r.name,
+    sub: [
+      { k: 'name', l: 'Name', t: 'text' },
+      { k: 'role', l: 'Role (e.g. Director · Producer)', t: 'i18n' },
+      { k: 'bio', l: 'Biography', t: 'i18n-area' },
+      { k: 'photo', l: 'Photo', t: 'image' },
+      { k: 'instagram', l: 'Instagram link (optional)', t: 'url' },
+      { k: 'website', l: 'Website or IMDb link (optional)', t: 'url' }
+    ] }
+];
+
 const TEXT_GROUPS = [
   ['nav', 'Menu'], ['hero', 'Top of the page'], ['about', 'The studio'], ['work', 'Projects'],
   ['reel', 'Showreel'], ['news', 'News'], ['contact', 'Contact'], ['form', 'Contact form'],
-  ['footer', 'Footer'], ['modal', 'Video pop-up'], ['scene', 'Other']
+  ['people', 'People'], ['footer', 'Footer'], ['modal', 'Video pop-up'], ['scene', 'Other']
 ];
 
 // pictures saved as "assets/..." live at the site root
@@ -137,12 +149,13 @@ $$('[data-signout]').forEach((b) => b.addEventListener('click', () => signOut(au
 /* ---------- tabs ---------- */
 $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) openTab(b.dataset.tab); });
 function openTab(tab) {
-  if (!['projects', 'reels', 'news', 'texts', 'settings', 'team'].includes(tab)) tab = 'projects';
+  if (!['projects', 'reels', 'people', 'news', 'texts', 'settings', 'team'].includes(tab)) tab = 'projects';
   history.replaceState(null, '', '#' + tab);
   $$('[data-tab]').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === tab));
   if (SCHEMAS[tab]) return showList(tab);
   if (tab === 'texts') return showTexts('en');
   if (tab === 'settings') return showSettings();
+  if (tab === 'people') return showPeople();
   if (tab === 'team') return showTeam();
 }
 
@@ -214,6 +227,27 @@ async function showSettings() {
     try { await setDoc(doc(db, 'settings', 'site'), values, { merge: true }); toast('Settings saved.'); }
     catch (err) { fail(err); }
     btn.disabled = false;
+  });
+}
+
+/* ---------- people: directors, producers… ---------- */
+async function showPeople() {
+  const main = $('#main');
+  main.innerHTML = '<div class="head"><h2>People</h2></div><p class="muted">Loading…</p>';
+  let data = {};
+  try { const s = await getDoc(doc(db, 'settings', 'site')); data = s.exists() ? s.data() : {}; } catch (e) { return fail(e); }
+  main.innerHTML = `<div class="head"><h2>People</h2></div>
+    <p class="help">The directors, producers and crew shown in the "People" section of the website. Each person gets a card; visitors click it to read the biography. Use ↑ ↓ to change the order. Empty languages show the English text.</p>
+    <form class="form" id="pp">${PEOPLE_FIELDS.map((f) => fieldHTML(f, data[f.k] || [], f.k)).join('')}
+    <div class="bar"><span></span><div class="bar__right"><button class="btn btn--gold" type="submit">Save people</button></div></div></form>`;
+  wireForm($('#pp'));
+  $('#pp').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('button[type=submit]', e.target); btn.disabled = true;
+    const v = collect(e.target);
+    const people = (v.people || []).filter((p) => p && p.name);
+    try { await setDoc(doc(db, 'settings', 'site'), { people }, { merge: true }); toast('People saved. Refresh the website to see them.'); showPeople(); }
+    catch (err) { fail(err); btn.disabled = false; }
   });
 }
 
@@ -377,9 +411,11 @@ function fieldHTML(f, val, path) {
     case 'tags':
       return `<label class="f"><span>${esc(f.l)}</span><input type="text" name="${n}" data-t="tags" value="${esc((val || []).join(', '))}">${help}</label>`;
     case 'lines':
-      return `<label class="f"><span>${esc(f.l)}</span><textarea name="${n}" data-t="lines" rows="5">${esc((val || []).join('\n'))}</textarea>${help}</label>`;
+      return `<div class="f"><label><span>${esc(f.l)}</span><textarea name="${n}" data-t="lines" rows="5">${esc((val || []).join('\n'))}</textarea></label>${help}${f.images ? `<div class="up-row"><button type="button" class="btn btn--ghost btn--sm up-btn" data-upload>+ Upload a picture</button><input type="file" accept="image/*" hidden data-upload-file><span class="up-status muted small"></span></div>` : ''}</div>`;
     case 'image':
-      return `<label class="f"><span>${esc(f.l)}</span><input type="text" name="${n}" data-t="text" data-preview value="${esc(val || '')}">${help}<span class="preview" style="${val ? `background-image:url('${esc(abs(val))}')` : 'display:none'}"></span></label>`;
+      return `<div class="f"><label><span>${esc(f.l)}</span><input type="text" name="${n}" data-t="text" data-preview value="${esc(val || '')}" placeholder="Upload a picture, or paste a link"></label>${help}
+        <div class="up-row"><button type="button" class="btn btn--ghost btn--sm up-btn" data-upload>Upload a picture</button><input type="file" accept="image/*" hidden data-upload-file><span class="up-status muted small"></span></div>
+        <span class="preview" style="${val ? `background-image:url('${esc(abs(val))}')` : 'display:none'}"></span></div>`;
     case 'list': {
       const rows = Array.isArray(val) ? val : [];
       return `<fieldset class="f" data-list="${n}"><legend>${esc(f.l)}</legend><div class="rows">${rows.map((r, i) => rowHTML(f, r, `${path}.${i}`)).join('')}</div>
@@ -390,23 +426,78 @@ function fieldHTML(f, val, path) {
   }
 }
 function rowHTML(f, r, path) {
-  return `<div class="row"><div class="row__top"><span class="muted small">Item</span><button type="button" class="link" data-rm-row>Remove</button></div>${f.sub.map((s) => fieldHTML(s, (r || {})[s.k], `${path}.${s.k}`)).join('')}</div>`;
+  const title = f.rowTitle ? (f.rowTitle(r || {}) || 'New') : 'Item';
+  return `<div class="row"><div class="row__top"><strong class="small">${esc(title)}</strong><span class="row__btns">
+    <button type="button" class="link" data-move="-1" aria-label="Move up">↑ Up</button><button type="button" class="link" data-move="1" aria-label="Move down">↓ Down</button>
+    <button type="button" class="link" data-rm-row>Remove</button></span></div>${f.sub.map((s) => fieldHTML(s, (r || {})[s.k], `${path}.${s.k}`)).join('')}</div>`;
+}
+const LIST_FIELD = (key) => [...SETTINGS_FIELDS, ...PEOPLE_FIELDS].find((x) => x.k === key);
+
+// pictures: shrink in the browser, then upload to /api/media
+function shrinkImage(file, max = 2000) {
+  return new Promise((ok, no) => {
+    if (file.type === 'image/gif') return ok(file);
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      const png = file.type === 'image/png' && file.size < 1.5e6;
+      c.toBlob((b) => (b ? ok(b) : no(new Error('encode'))), png ? 'image/png' : 'image/jpeg', 0.86);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); no(new Error('read')); };
+    img.src = url;
+  });
+}
+async function uploadImage(file) {
+  const blob = await shrinkImage(file);
+  const token = await auth.currentUser.getIdToken();
+  const res = await fetch(`/api/media?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': blob.type || file.type }, body: blob });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error === 'too_big' ? 'The picture is too big.' : out.error === 'not_allowed' ? 'Only owners and editors can upload.' : 'Upload failed.');
+  return out.url;
 }
 
 function wireForm(form) {
   form.addEventListener('input', (e) => {
     if (e.target.matches('[data-preview]')) {
-      const p = e.target.parentElement.querySelector('.preview');
+      const p = e.target.closest('.f').querySelector('.preview');
+      if (!p) return;
       p.style.display = e.target.value ? '' : 'none';
       p.style.backgroundImage = e.target.value ? `url('${abs(e.target.value).replace(/'/g, '%27')}')` : '';
     }
   });
+  form.addEventListener('change', async (e) => {
+    if (!e.target.matches('[data-upload-file]')) return;
+    const file = e.target.files[0]; if (!file) return;
+    const box = e.target.closest('.f'); const status = box.querySelector('.up-status');
+    status.textContent = 'Uploading…';
+    try {
+      const url = await uploadImage(file);
+      const input = box.querySelector('[data-preview]');
+      if (input) { input.value = url; input.dispatchEvent(new Event('input', { bubbles: true })); }
+      const ta = box.querySelector('textarea[data-t="lines"]');
+      if (ta) ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + url;
+      status.textContent = 'Uploaded. Remember to save.';
+    } catch (err) { status.textContent = err.message || 'Upload failed.'; }
+    e.target.value = '';
+  });
   form.addEventListener('click', (e) => {
+    if (e.target.matches('[data-upload]')) { e.target.parentElement.querySelector('[data-upload-file]').click(); return; }
     if (e.target.matches('[data-rm-row]')) { e.target.closest('.row').remove(); return; }
+    if (e.target.matches('[data-move]')) {
+      const row = e.target.closest('.row');
+      const sib = +e.target.dataset.move < 0 ? row.previousElementSibling : row.nextElementSibling;
+      if (sib) +e.target.dataset.move < 0 ? sib.before(row) : sib.after(row);
+      return;
+    }
     if (e.target.matches('[data-add-row]')) {
       const fs = e.target.closest('[data-list]');
       const key = fs.dataset.list;
-      const f = SETTINGS_FIELDS.find((x) => x.k === key);
+      const f = LIST_FIELD(key);
       const i = Date.now();
       fs.querySelector('.rows').insertAdjacentHTML('beforeend', rowHTML(f, {}, `${key}.${i}`));
     }
@@ -414,6 +505,13 @@ function wireForm(form) {
 }
 
 function collect(form) {
+  // list rows keep the order they have on screen (after ↑ ↓)
+  $$('[data-list]', form).forEach((fs) => {
+    const key = fs.dataset.list;
+    $$(':scope > .rows > .row', fs).forEach((row, i) => {
+      $$('[name]', row).forEach((el) => { el.name = el.name.replace(new RegExp('^' + key.replace(/\./g, '\\.') + '\\.\\d+\\.'), `${key}.${String(i).padStart(4, '0')}.`); });
+    });
+  });
   const out = {};
   $$('[name]', form).forEach((el) => {
     let v;

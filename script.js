@@ -135,7 +135,7 @@
     out.brand = out.brand || {};
     if (c.brandName) out.brand.name = c.brandName;
     if (c.logo) out.brand.logo = c.logo;
-    ['defaultLang', 'languages', 'hero', 'stats', 'socials', 'contact'].forEach((k) => { if (c[k] !== undefined && c[k] !== null) out[k] = c[k]; });
+    ['defaultLang', 'languages', 'hero', 'stats', 'socials', 'contact', 'people'].forEach((k) => { if (c[k] !== undefined && c[k] !== null) out[k] = c[k]; });
     if (c.portraits) { out.about = out.about || {}; out.about.portraits = c.portraits; }
     out.i18n = out.i18n || {};
     (cloud.texts || []).forEach((doc) => {
@@ -234,6 +234,7 @@
     const closeBtn = $('.player__close'); if (closeBtn) closeBtn.setAttribute('aria-label', t('modal.close') || 'Close');
     buildStats();
     buildFilters();
+    buildPeople();
     buildProjects();
     buildReels();
     buildNews();
@@ -347,6 +348,48 @@
     }).join('');
   }
 
+  // People: directors, producers… (from the admin "People" tab)
+  const imgUrl = (u) => String(u || '').replace(/'/g, '%27');
+  function buildPeople() {
+    const list = (site.people || []).filter((p) => p && p.name);
+    const section = $('#people');
+    section.hidden = list.length === 0;
+    $$('a[href="#people"]').forEach((a) => (a.hidden = list.length === 0));
+    const more = t('people.read') || 'Read the bio';
+    $('[data-people]').innerHTML = list.map((p, i) => {
+      const photo = p.photo
+        ? `<span class="person__photo" style="background-image:url('${esc(imgUrl(p.photo))}')"></span>`
+        : `<span class="person__photo person__photo--none">${esc(String(p.name).trim().charAt(0))}</span>`;
+      return `<button type="button" class="person reveal" data-person="${i}" aria-label="${esc(p.name)}: ${esc(more)}">
+        ${photo}<span class="person__text"><span class="person__role">${esc(pick(p.role))}</span><span class="person__name">${esc(p.name)}</span><span class="person__more">${esc(more)} →</span></span>
+      </button>`;
+    }).join('');
+    if (!buildPeople.bound) {
+      buildPeople.bound = true;
+      $('[data-people]').addEventListener('click', (e) => { const b = e.target.closest('[data-person]'); if (b) openBio(+b.dataset.person); });
+      $$('[data-bio-close]').forEach((b) => b.addEventListener('click', closeBio));
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('[data-bio]').hidden) closeBio(); });
+    }
+  }
+  let bioFocus = null;
+  function openBio(i) {
+    const p = (site.people || []).filter((x) => x && x.name)[i];
+    if (!p) return;
+    $('[data-bio-photo]').style.backgroundImage = p.photo ? `url('${imgUrl(p.photo)}')` : '';
+    $('[data-bio-photo]').hidden = !p.photo;
+    $('[data-bio-role]').textContent = pick(p.role);
+    $('[data-bio-name]').textContent = p.name;
+    $('[data-bio-body]').innerHTML = String(pick(p.bio) || '').split(/\n+/).filter(Boolean).map((para) => `<p>${esc(para)}</p>`).join('');
+    const links = [];
+    if (p.instagram) links.push(`<a class="btn btn--ghost" href="${esc(p.instagram)}" target="_blank" rel="noopener">${ICONS.instagram} Instagram</a>`);
+    if (p.website) links.push(`<a class="btn btn--ghost" href="${esc(p.website)}" target="_blank" rel="noopener">Website ↗</a>`);
+    $('[data-bio-links]').innerHTML = links.join('');
+    bioFocus = document.activeElement;
+    $('[data-bio]').hidden = false;
+    $('.bio__close').focus();
+  }
+  function closeBio() { $('[data-bio]').hidden = true; if (bioFocus) bioFocus.focus(); }
+
   function buildNews() {
     const section = $('#news');
     const items = (site.news || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
@@ -418,11 +461,11 @@
   let current = 0;
   let busy = false;
   let sceneMode = false;
-  const DURATION = 1450;
+  const DURATION = isPhone ? 1150 : 1450;
 
   function setupScenes() {
     scenes = $$('main > .scene');
-    sceneMode = !reduceMotion && !isPhone && scenes.length > 1;
+    sceneMode = !reduceMotion && scenes.length > 1;   // screen-by-screen transitions on every device
 
     // links (nav, buttons, logo) go to a scene
     $$('[data-go]').forEach((a) => a.addEventListener('click', (e) => {
@@ -462,19 +505,30 @@
     // touch swipe
     // a swipe changes scene only if the scene was already at its top/bottom
     // when the finger touched the screen (so reading a tall scene never jumps)
-    let y0 = null, couldDown = false, couldUp = false;
+    let y0 = null, x0 = 0, couldDown = false, couldUp = false;
     addEventListener('touchstart', (e) => {
       if (blocked(e)) { y0 = null; return; }
-      y0 = e.touches[0].clientY;
+      y0 = e.touches[0].clientY; x0 = e.touches[0].clientX;
       const inner = $('.scene__inner', visibleScenes()[current]);
       couldDown = canScroll(inner, true, 2);
       couldUp = canScroll(inner, false, 2);
     }, { passive: true });
+    // stop the phone's own "rubber band" bounce: when the screen can't scroll
+    // further in that direction, the finger movement only prepares the transition
+    addEventListener('touchmove', (e) => {
+      if (y0 === null) return;
+      if (busy) { e.preventDefault(); return; }
+      const dy = y0 - e.touches[0].clientY;
+      const inner = $('.scene__inner', visibleScenes()[current]);
+      const down = dy > 0;
+      if (!canScroll(inner, down, 1) || (down && !couldDown) || (!down && !couldUp)) e.preventDefault();
+    }, { passive: false });
     addEventListener('touchend', (e) => {
       if (y0 === null) return;
       const dy = y0 - e.changedTouches[0].clientY;
+      const dx = x0 - e.changedTouches[0].clientX;
       y0 = null;
-      if (Math.abs(dy) < 60 || busy) return;
+      if (Math.abs(dy) < 50 || Math.abs(dy) < Math.abs(dx) * 1.2 || busy) return;   // a clear vertical swipe only
       const down = dy > 0;
       if ((down && couldDown) || (!down && couldUp)) return;
       step(down ? 1 : -1);
@@ -500,7 +554,7 @@
   }
 
   const visibleScenes = () => scenes.filter((s) => !s.hidden);
-  const blocked = (e) => !$('[data-player]').hidden || (e.target.closest && e.target.closest('.lang__list'));
+  const blocked = (e) => !$('[data-player]').hidden || !$('[data-bio]').hidden || (e.target.closest && e.target.closest('.lang__list'));
 
   function canScroll(el, down, slack = 1) {
     if (!el || el.scrollHeight <= el.clientHeight + slack) return false;
@@ -552,7 +606,7 @@
 
   // elements build in one after another
   function revealScene(i, instant) {
-    if (!sceneMode) { $$('.reveal').forEach((el) => el.classList.add('is-in')); return; }
+    if (!sceneMode) { observeReveals(); return; }
     const scene = visibleScenes()[i];
     if (!scene) return;
     $$('.reveal', scene).forEach((el, k) => {
@@ -581,11 +635,24 @@
   }
 
   // fallback when motion is reduced: normal scrolling with reveal
+  // phones / reduced motion: normal scrolling; on phones things still appear one by one as you scroll
+  let revealIO = null;
   function setupScrollReveal() {
     const header = $('[data-header]');
     const onScroll = () => header.classList.toggle('is-scrolled', scrollY > 30);
     onScroll(); addEventListener('scroll', onScroll, { passive: true });
-    $$('.reveal').forEach((el) => el.classList.add('is-in'));
+    observeReveals();
+  }
+  function observeReveals() {
+    if (reduceMotion || !('IntersectionObserver' in window)) { $$('.reveal').forEach((el) => el.classList.add('is-in')); return; }
+    revealIO = revealIO || new IntersectionObserver((entries) => entries.forEach((en) => {
+      if (!en.isIntersecting) return;
+      const sibs = $$('.reveal', en.target.parentElement);
+      en.target.style.transitionDelay = Math.min(Math.max(sibs.indexOf(en.target), 0), 5) * 90 + 'ms';
+      en.target.classList.add('is-in');
+      revealIO.unobserve(en.target);
+    }), { threshold: 0.12, rootMargin: '0px 0px -30px 0px' });
+    $$('.reveal:not(.is-in)').forEach((el) => revealIO.observe(el));
   }
 
   /* =========================================================
@@ -600,7 +667,8 @@
     // rebuild the bulb ring only when the width really changes (phones resize when the address bar moves)
     let lastW = innerWidth;
     addEventListener('resize', () => { if (innerWidth !== lastW) { lastW = innerWidth; buildRing(); } });
-    if (!reduceMotion && !isPhone) { startDust(); startCursorGlow(); }
+    if (!reduceMotion) startDust();
+    if (!reduceMotion && !isPhone) startCursorGlow();
   }
 
   // marquee bulbs around the seal, lighting one after another
@@ -620,7 +688,7 @@
     const resize = () => {
       dpr = Math.min(devicePixelRatio || 1, 2);
       w = c.width = innerWidth * dpr; h = c.height = innerHeight * dpr;
-      const count = Math.round(Math.min(70, innerWidth / 18));
+      const count = Math.round(Math.min(isPhone ? 28 : 70, innerWidth / 18));
       parts = Array.from({ length: count }, () => ({
         x: Math.random() * w, y: Math.random() * h, r: (Math.random() * 1.6 + .4) * dpr,
         vx: (Math.random() - .5) * .15 * dpr, vy: -(Math.random() * .35 + .08) * dpr, a: Math.random() * .6 + .2, p: Math.random() * 6.28

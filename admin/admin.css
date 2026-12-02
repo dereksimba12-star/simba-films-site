@@ -188,3 +188,11 @@ html[data-theme="yellow"] .btn--ghost, html[data-theme="yellow"] .btn--danger { 
 html[data-theme="yellow"] .pill { color: #000; border-color: #000; }
 html[data-theme="yellow"] .pill--gold { color: #f6cf4a; background: #000; }
 html[data-theme="yellow"] .err { color: #6b0f00; }
+
+/* uploads + reorder */
+.up-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.row__btns { display: flex; gap: 14px; flex-wrap: wrap; }
+.row__top strong { font-family: var(--display); }
+.f > label { display: grid; gap: 6px; }
+.f > label > span { font: 700 11px/1.3 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+html[data-theme="yellow"] .f > label > span { color: #000; }

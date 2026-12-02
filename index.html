@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800;900&family=Source+Sans+3:wght@400;600&display=swap">
   <link rel="preload" href="assets/img/stills/blood-coltan-fire.webp" as="image">
-  <link rel="stylesheet" href="styles.css?v=40">
+  <link rel="stylesheet" href="styles.css?v=42">
 </head>
 
 <body>
@@ -48,6 +48,7 @@
 
       <nav class="nav" id="menu" data-menu aria-label="Main">
         <a href="#about" data-go data-i18n="nav.about">About</a>
+        <a href="#people" data-go data-i18n="nav.people">People</a>
         <a href="#work" data-go data-i18n="nav.work">Projects</a>
         <a href="#reel" data-go data-i18n="nav.reel">Showreel</a>
         <a href="#news" data-go data-i18n="nav.news">News</a>
@@ -127,8 +128,23 @@
       </div>
     </section>
 
+    <!-- ================= PEOPLE ================= -->
+    <section class="scene scene--dark" id="people" data-name="nav.people">
+      <div class="scene__inner">
+        <div class="wrap">
+          <div class="section__head">
+            <div>
+              <p class="kicker reveal" data-i18n="people.kicker">The people</p>
+              <h2 class="title reveal" data-i18n="people.title">Directors &amp; producers</h2>
+            </div>
+          </div>
+          <div class="people" data-people></div>
+        </div>
+      </div>
+    </section>
+
     <!-- ================= PROJECTS ================= -->
-    <section class="scene scene--dark" id="work" data-name="nav.work">
+    <section class="scene" id="work" data-name="nav.work">
       <div class="scene__inner">
         <div class="wrap">
           <div class="section__head">
@@ -144,7 +160,7 @@
     </section>
 
     <!-- ================= SHOWREELS ================= -->
-    <section class="scene" id="reel" data-name="nav.reel">
+    <section class="scene scene--dark" id="reel" data-name="nav.reel">
       <div class="scene__inner">
         <div class="wrap">
           <div class="section__head">
@@ -159,7 +175,7 @@
     </section>
 
     <!-- ================= NEWS ================= -->
-    <section class="scene scene--dark" id="news" data-name="nav.news">
+    <section class="scene" id="news" data-name="nav.news">
       <div class="scene__inner">
         <div class="wrap">
           <div class="section__head">
@@ -174,7 +190,7 @@
     </section>
 
     <!-- ================= CONTACT ================= -->
-    <section class="scene" id="contact" data-name="nav.contact">
+    <section class="scene scene--dark" id="contact" data-name="nav.contact">
       <div class="scene__inner">
         <div class="wrap contact">
           <div class="contact__info">
@@ -223,6 +239,23 @@
     </section>
   </main>
 
+  <!-- Biography pop-up -->
+  <div class="player bio" data-bio hidden>
+    <div class="player__backdrop" data-bio-close></div>
+    <div class="player__box bio__box" role="dialog" aria-modal="true" aria-labelledby="bio-name">
+      <button type="button" class="player__close bio__close" data-bio-close aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2"/></svg>
+      </button>
+      <div class="bio__photo" data-bio-photo></div>
+      <div class="bio__text">
+        <p class="kicker" data-bio-role></p>
+        <h3 class="bio__name" id="bio-name" data-bio-name></h3>
+        <div class="bio__body" data-bio-body></div>
+        <div class="bio__links" data-bio-links></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Video pop-up player -->
   <div class="player" data-player hidden>
     <div class="player__backdrop" data-player-close></div>
@@ -238,6 +271,6 @@
     </div>
   </div>
 
-  <script src="script.js?v=40" defer></script>
+  <script src="script.js?v=42" defer></script>
 </body>
 </html>

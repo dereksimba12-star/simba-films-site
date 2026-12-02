@@ -336,7 +336,10 @@ html.scenes .dots { display: flex; }
 /* =========================================================
    SCENE MODE — the page changes instead of scrolling
    ========================================================= */
-html.scenes, html.scenes body { height: 100%; overflow: hidden; }
+html.scenes, html.scenes body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+html.scenes body { position: fixed; inset: 0; width: 100%; touch-action: pan-y; }
+html.scenes.is-phone { --scene-time: 1.15s; }
+html.scenes .scene__inner { -webkit-overflow-scrolling: touch; }
 html.scenes .scene { position: fixed; inset: 0; padding: 0; visibility: hidden; z-index: 4; overflow: hidden; }
 html.scenes .scene__inner {
   position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain;
@@ -441,22 +444,43 @@ html.scenes .reveal.is-in { transform: none; filter: none; }
   .dust, .grain { display: none; }
 }
 
+/* ---------- people ---------- */
+.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 24px; }
+.person { position: relative; display: block; width: 100%; padding: 0; text-align: left; color: var(--ink); background: var(--raised); border: 1px solid var(--line); cursor: pointer; overflow: hidden; transition: border-color .4s, box-shadow .4s, transform .5s var(--ease); }
+.person:hover { border-color: rgba(212,162,58,.8); box-shadow: 0 30px 60px -30px rgba(212,162,58,.45); }
+.person__photo { display: block; width: 100%; aspect-ratio: 4 / 5; background: #050403 center/cover no-repeat; transition: transform 1.2s var(--ease), filter .6s; filter: saturate(.85) contrast(1.05); }
+.person:hover .person__photo { transform: scale(1.05); filter: saturate(1); }
+.person__photo--none { display: grid !important; place-items: center; font: 900 64px/1 var(--display); color: var(--gold-text); background: radial-gradient(circle, rgba(212,162,58,.18), transparent 65%), #050403; }
+.person::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.92), rgba(0,0,0,0) 55%); pointer-events: none; }
+.person__text { position: absolute; left: 20px; right: 20px; bottom: 18px; z-index: 2; display: grid; gap: 6px; }
+.person__name { font: 800 22px/1.1 var(--display); text-transform: uppercase; }
+.person__role { font: 700 11px/1.4 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-text); }
+.person__more { font: 700 11px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--ink); opacity: .75; margin-top: 6px; }
+.person:hover .person__more { opacity: 1; color: var(--gold-light); }
+.bio__box { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); width: min(980px, 100%); overflow: auto; }
+.bio__close { position: absolute; top: 12px; right: 12px; z-index: 3; background: rgba(0,0,0,.6); }
+.bio__photo { min-height: 420px; background: #050403 center/cover no-repeat; }
+.bio__text { padding: clamp(24px, 4vw, 48px); display: grid; align-content: center; gap: 14px; }
+.bio__name { font-size: clamp(28px, 3.4vw, 44px); line-height: 1.05; font-weight: 900; text-transform: uppercase; }
+.bio__body p { margin: 0 0 12px; color: #d9cfb8; }
+.bio__links { display: flex; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .bio__box { grid-template-columns: 1fr; max-height: calc(100svh - 24px); }
+  .bio__photo { min-height: 0; aspect-ratio: 4 / 3; }
+}
+
 /* =========================================================
-   PHONES & TABLETS — steady, app-like: normal scrolling,
-   nothing that slides, zooms or bounces on its own
+   PHONES & TABLETS — same cinematic animations, but normal
+   steady scrolling (no screen-by-screen swiping, no bounce)
    ========================================================= */
-html.is-phone { overflow-x: hidden; overscroll-behavior-y: none; scroll-padding-top: 72px; scroll-behavior: auto; }
+html.is-phone { overflow-x: hidden; overscroll-behavior-y: none; scroll-padding-top: 72px; }
 html.is-phone body { overflow-x: hidden; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
-html.is-phone .grain, html.is-phone .dust, html.is-phone .cursor-glow { display: none; }
-html.is-phone .reveal { opacity: 1; transform: none; filter: none; transition: none; }
-html.is-phone .hero__slide { transform: none; transition: opacity 1.4s ease; }
-html.is-phone .hero__slide.is-on { transform: none; }
-html.is-phone .about__frame img { transform: none; transition: opacity 1.2s ease; }
-html.is-phone .seal__logo, html.is-phone .seal__halo { animation: none; }
-html.is-phone .seal::before { animation-duration: 90s; }
-html.is-phone .hero__title em { animation: none; background-position: 30% 0; }
-html.is-phone .card, html.is-phone .card:hover { transform: none; }
-html.is-phone .header { background: rgba(0,0,0,.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-color: rgba(212,162,58,.18); }
+html.is-phone .cursor-glow { display: none; }
+html.is-phone .grain { animation: none; }                      /* keep the film texture, without the heavy jitter */
+html.is-phone .reveal { filter: none; transform: translateY(22px); transition: opacity .9s var(--ease), transform .9s var(--ease); }
+html.is-phone .reveal.is-in { transform: none; }
+html.is-phone .card:hover { transform: none; }
+html.is-phone .header { background: rgba(0,0,0,.82); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-color: rgba(212,162,58,.18); }
 html.is-phone .hero { min-height: 100svh; }
-html.is-phone .scroll-cue i::after { animation: none; }
-html.is-phone .bulbs::after { animation-duration: 10s; }
+html.scenes.is-phone .scene__inner { padding-top: 84px; padding-bottom: 40px; }
+html.scenes.is-phone .hero .scene__inner { padding: 0; }
