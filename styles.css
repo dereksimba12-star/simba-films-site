@@ -490,3 +490,7 @@ html.scenes.is-phone .hero .scene__inner { padding: 0; }
 .card.reveal, .rcard.reveal, .person.reveal, .post.reveal { filter: none !important; }
 html.scenes .scene__inner { -webkit-overflow-scrolling: auto; }
 .scene:not(.is-leaving) { filter: none; }
+
+/* elements sliding in must not make a scene scroll "empty" */
+html.scenes .scene__inner:not(.is-long) { overflow-y: hidden; }
+html.measuring .reveal { transform: none !important; transition: none !important; }

@@ -485,22 +485,44 @@
     visibleScenes().forEach((s, i) => s.classList.toggle('is-active', i === current));
     updateChrome();
     setTimeout(() => revealScene(current), 500);
+    markLong(); addEventListener('resize', markLong);
+    addEventListener('load', markLong);
 
     // mouse wheel / trackpad
-    let lastInner = 0, quietTimer = null, gestureUsed = false;
+    // One swipe (or one wheel push) = one scene. A Mac trackpad keeps sending
+    // "inertia" events for a second after the fingers lift; those are ignored,
+    // but a NEW swipe is recognised even while the inertia is still running.
+    let lastT = 0, lastAbs = 0, acc = 0, locked = false, innerGesture = false, pending = 0, pendingAt = 0;
     addEventListener('wheel', (e) => {
       if (blocked(e)) return;
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * innerHeight : e.deltaY;
+      const abs = Math.abs(dy);
+      const now = Date.now();
+      const gap = now - lastT;
+      lastT = now;
+      // a new gesture: a pause, or a clear new push during the inertia tail
+      const fresh = gap > 160 || (abs > 12 && abs > lastAbs * 1.6 && gap < 160 && lastAbs < 40);
+      lastAbs = abs;
+      if (fresh) { locked = false; acc = 0; innerGesture = false; }
+
       const inner = $('.scene__inner', visibleScenes()[current]);
-      const down = e.deltaY > 0;
-      // let a tall scene scroll inside first
-      if (canScroll(inner, down)) { lastInner = Date.now(); return; }
+      const down = dy > 0;
+      // a tall scene scrolls inside first; reaching its end needs a new swipe to change scene
+      if (busy) { e.preventDefault(); if (fresh) { pending = down ? 1 : -1; pendingAt = now; } return; }
+      if (!locked && canScroll(inner, down)) { innerGesture = true; return; }
       e.preventDefault();
-      clearTimeout(quietTimer);
-      quietTimer = setTimeout(() => { gestureUsed = false; }, 180);
-      if (busy || gestureUsed || Date.now() - lastInner < 450 || Math.abs(e.deltaY) < 8) return;
-      gestureUsed = true;
-      step(down ? 1 : -1);
+      if (locked || innerGesture || abs < 1) return;
+      acc += dy;
+      if (Math.abs(acc) >= 30) { locked = true; acc = 0; step(down ? 1 : -1); }
     }, { passive: false });
+    // a swipe made while a transition was finishing is not lost
+    setInterval(() => {
+      if (!pending || busy) return;
+      const d = pending; pending = 0;
+      const inner = $('.scene__inner', visibleScenes()[current]);
+      if (canScroll(inner, d > 0)) return;   // a long scene: let the person read it first
+      if (Date.now() - pendingAt < 600) { locked = true; step(d); }   // only a swipe made at the very end of the transition
+    }, 60);
 
     // touch swipe
     // a swipe changes scene only if the scene was already at its top/bottom
@@ -557,7 +579,7 @@
   const blocked = (e) => !$('[data-player]').hidden || !$('[data-bio]').hidden || (e.target.closest && e.target.closest('.lang__list'));
 
   function canScroll(el, down, slack = 1) {
-    if (!el || el.scrollHeight <= el.clientHeight + slack) return false;
+    if (!el || !el.classList.contains('is-long')) return false;   // only real long content scrolls inside
     return down ? el.scrollTop + el.clientHeight < el.scrollHeight - slack : el.scrollTop > slack;
   }
 
@@ -577,6 +599,7 @@
     const build = $('.build');
 
     // new scene starts at its top (or bottom when going up)
+    markLong();
     const inner = $('.scene__inner', to);
     inner.scrollTop = down ? 0 : inner.scrollHeight;
     hideReveals(to);
@@ -605,7 +628,16 @@
   }
 
   // elements build in one after another
+  // a scene scrolls inside only when its real content is taller than the screen
+  // (measured without the slide-in movement, so it never scrolls "empty")
+  function markLong() {
+    const root = document.documentElement;
+    root.classList.add('measuring');
+    $$('.scene__inner').forEach((el) => el.classList.toggle('is-long', el.scrollHeight > el.clientHeight + 2));
+    root.classList.remove('measuring');
+  }
   function revealScene(i, instant) {
+    markLong();
     if (!sceneMode) { observeReveals(); return; }
     const scene = visibleScenes()[i];
     if (!scene) return;
