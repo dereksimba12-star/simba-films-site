@@ -440,3 +440,23 @@ html.scenes .reveal.is-in { transform: none; filter: none; }
   .intro, .build { display: none; }
   .dust, .grain { display: none; }
 }
+
+/* =========================================================
+   PHONES & TABLETS — steady, app-like: normal scrolling,
+   nothing that slides, zooms or bounces on its own
+   ========================================================= */
+html.is-phone { overflow-x: hidden; overscroll-behavior-y: none; scroll-padding-top: 72px; scroll-behavior: auto; }
+html.is-phone body { overflow-x: hidden; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+html.is-phone .grain, html.is-phone .dust, html.is-phone .cursor-glow { display: none; }
+html.is-phone .reveal { opacity: 1; transform: none; filter: none; transition: none; }
+html.is-phone .hero__slide { transform: none; transition: opacity 1.4s ease; }
+html.is-phone .hero__slide.is-on { transform: none; }
+html.is-phone .about__frame img { transform: none; transition: opacity 1.2s ease; }
+html.is-phone .seal__logo, html.is-phone .seal__halo { animation: none; }
+html.is-phone .seal::before { animation-duration: 90s; }
+html.is-phone .hero__title em { animation: none; background-position: 30% 0; }
+html.is-phone .card, html.is-phone .card:hover { transform: none; }
+html.is-phone .header { background: rgba(0,0,0,.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-color: rgba(212,162,58,.18); }
+html.is-phone .hero { min-height: 100svh; }
+html.is-phone .scroll-cue i::after { animation: none; }
+html.is-phone .bulbs::after { animation-duration: 10s; }

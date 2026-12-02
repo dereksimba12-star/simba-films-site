@@ -249,6 +249,7 @@ async function showTexts(lang) {
 }
 
 /* ---------- team ---------- */
+const PERM_DEFAULTS = { call: true, chat: true, admitGuests: true, upload: false };
 const ROLE_LABEL = { member: 'Member — Team space only (chat, calls, reading room)', editor: 'Editor — Team space + can change the website', owner: 'Owner — everything, and manages the team' };
 const inviteLink = (inv) => `${location.origin}/team/?join=1&email=${encodeURIComponent(inv.email)}&name=${encodeURIComponent(inv.name || '')}`;
 const inviteText = (inv) => `Hello ${inv.name || ''}, you are invited to the Simba Films team. Open this link, choose your password, and you're in: ${inviteLink(inv)}`;
@@ -263,7 +264,7 @@ async function showTeam() {
   } catch (e) { return fail(e); }
   const owner = me.role === 'owner';
   main.innerHTML = `<div class="head"><h2>Team</h2></div>
-    <p class="help">Everyone here can use the <a href="/team/">Team space</a> (chat, calls, reading room). <strong>Members</strong> only see the Team space. <strong>Editors</strong> can also change the website. <strong>Owners</strong> can also invite and remove people.</p>
+    <p class="help">Everyone here can use the <a href="/team/">Team space</a>. <strong>Members</strong> only see the Team space. <strong>Editors</strong> can also change the website. <strong>Owners</strong> can do everything. <em>Guests</em> (temporary, no password) are invited from the Team space, under "Guests".</p>
     ${owner ? `<section class="row" style="margin-bottom:30px">
       <h3 style="font-size:16px;text-transform:uppercase">Invite someone</h3>
       <form class="form" id="inv" style="gap:14px">
@@ -274,12 +275,35 @@ async function showTeam() {
       </form>
       <div id="inv-out"></div>
     </section>` : ''}
-    <table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead><tbody>
-    ${rows.map((r) => `<tr><td>${esc(r.name || '')}</td><td>${esc(r.email || '')}</td><td><span class="pill ${r.role === 'owner' ? 'pill--gold' : ''}">${esc(r.role || 'member')}</span></td>
-      <td>${owner && r.id !== me.uid ? `<button class="btn btn--danger btn--sm" type="button" data-rm="${esc(r.id)}">Remove</button>` : ''}</td></tr>`).join('')}
-    ${invites.map((i) => `<tr><td>${esc(i.name || '')}</td><td>${esc(i.email)}</td><td><span class="pill">Invited · ${esc(i.role)}</span></td>
+    <h3 style="font-size:16px;text-transform:uppercase;margin:0 0 6px">People and permissions</h3>
+    <p class="help" style="margin:0 0 14px">Switches save immediately. <strong>Call</strong>: can start and join calls. <strong>Chat</strong>: can write messages. <strong>Let guests in</strong>: can invite guests and click Allow. <strong>Upload</strong>: can add screenplays and documents to the reading room (editors always can).</p>
+    <div class="scroll"><table class="perm-table"><thead><tr><th>Person</th><th>Role</th><th>Call</th><th>Chat</th><th>Let guests in</th><th>Upload</th><th></th></tr></thead><tbody>
+    ${rows.map((r) => {
+      const perms = { ...PERM_DEFAULTS, ...(r.perms || {}) };
+      const locked = !owner || r.id === me.uid || r.role === 'owner';
+      const sw = (p) => `<td><label class="switch"><input type="checkbox" data-perm="${p}" data-uid="${esc(r.id)}"${perms[p] || r.role === 'owner' ? ' checked' : ''}${locked ? ' disabled' : ''}><span></span><b class="sr">${p}</b></label></td>`;
+      const roleCell = owner && r.id !== me.uid
+        ? `<select data-role="${esc(r.id)}">${['member', 'editor', 'owner'].map((x) => `<option value="${x}"${(r.role || 'member') === x ? ' selected' : ''}>${x}</option>`).join('')}</select>`
+        : `<span class="pill ${r.role === 'owner' ? 'pill--gold' : ''}">${esc(r.role || 'member')}</span>`;
+      return `<tr><td><strong>${esc(r.name || '')}</strong><br><span class="muted small">${esc(r.email || '')}</span></td><td>${roleCell}</td>${sw('call')}${sw('chat')}${sw('admitGuests')}${sw('upload')}
+        <td>${owner && r.id !== me.uid ? `<button class="btn btn--danger btn--sm" type="button" data-rm="${esc(r.id)}">Remove</button>` : ''}</td></tr>`;
+    }).join('')}
+    ${invites.map((i) => `<tr><td><strong>${esc(i.name || '')}</strong><br><span class="muted small">${esc(i.email)}</span></td><td><span class="pill">Invited · ${esc(i.role)}</span></td><td colspan="4" class="muted small">Waiting for them to create their password</td>
       <td style="white-space:nowrap"><button class="btn btn--ghost btn--sm" type="button" data-share="${esc(i.id)}">Send link</button> <button class="link" type="button" data-cancel="${esc(i.id)}">Cancel</button></td></tr>`).join('')}
-    </tbody></table>`;
+    </tbody></table></div>`;
+
+  $$('[data-perm]').forEach((cb) => cb.addEventListener('change', async () => {
+    const r = rows.find((x) => x.id === cb.dataset.uid);
+    const perms = { ...PERM_DEFAULTS, ...(r.perms || {}), [cb.dataset.perm]: cb.checked };
+    try { await setDoc(doc(db, 'team', r.id), { perms }, { merge: true }); r.perms = perms; toast('Saved.'); }
+    catch (e) { cb.checked = !cb.checked; fail(e); }
+  }));
+  $$('[data-role]').forEach((sel) => sel.addEventListener('change', async () => {
+    const r = rows.find((x) => x.id === sel.dataset.role);
+    if (sel.value === 'owner' && !confirm(`Make ${r.name} an owner? Owners can do everything, including removing you.`)) { sel.value = r.role || 'member'; return; }
+    try { await setDoc(doc(db, 'team', r.id), { role: sel.value }, { merge: true }); toast('Role changed.'); showTeam(); }
+    catch (e) { sel.value = r.role || 'member'; fail(e); }
+  }));
 
   $$('[data-rm]').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm('Remove this person from the team? They will lose access to the Team space and the admin.')) return;

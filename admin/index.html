@@ -7,7 +7,9 @@
   <title>Simba Films — Admin</title>
   <link rel="icon" href="/assets/img/favicon.png" type="image/png">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Source+Sans+3:wght@400;600&display=swap">
-  <link rel="stylesheet" href="/admin/admin.css?v=2">
+  <meta name="theme-color" content="#000000">
+  <script src="/admin/theme.js?v=1"></script>
+  <link rel="stylesheet" href="/admin/admin.css?v=3">
 </head>
 <body>
   <!-- LOGIN -->
@@ -51,6 +53,11 @@
       </nav>
       <a class="btn btn--gold btn--sm" href="/team/">Team space · chat &amp; calls</a>
       <div class="side__foot">
+        <div class="themes" role="group" aria-label="Colour theme">
+          <button type="button" data-theme-set="dark" aria-label="Dark theme" title="Dark"></button>
+          <button type="button" data-theme-set="light" aria-label="White theme" title="White"></button>
+          <button type="button" data-theme-set="yellow" aria-label="Yellow theme" title="Yellow"></button>
+        </div>
         <a class="btn btn--ghost btn--sm" href="/" target="_blank" rel="noopener">Open website ↗</a>
         <p class="muted small" id="who"></p>
         <button class="link" type="button" data-signout>Sign out</button>
@@ -61,6 +68,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="/admin/admin.js?v=3"></script>
+  <script type="module" src="/admin/admin.js?v=4"></script>
 </body>
 </html>

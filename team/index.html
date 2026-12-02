@@ -2,14 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#000000">
   <title>Simba Films — Team space</title>
   <link rel="icon" href="/assets/img/favicon.png" type="image/png">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Source+Sans+3:wght@400;600&display=swap">
-  <link rel="stylesheet" href="/admin/admin.css?v=2">
-  <link rel="stylesheet" href="/team/team.css?v=3">
+  <script src="/admin/theme.js?v=1"></script>
+  <link rel="stylesheet" href="/admin/admin.css?v=3">
+  <link rel="stylesheet" href="/team/team.css?v=4">
 </head>
 <body class="team-body">
   <!-- LOGIN -->
@@ -42,6 +45,27 @@
     </form>
   </section>
 
+  <!-- GUEST: invitation without password -->
+  <section class="login" id="guest-join" hidden>
+    <div class="login__box">
+      <img src="/assets/img/logo-simba-films.webp" alt="Simba Films" class="login__logo">
+      <h1>You're invited</h1>
+      <p class="muted" id="gj-text">Simba Films invites you to a conversation.</p>
+      <label class="f"><span>Your name</span><input type="text" id="gj-name" required autocomplete="name"></label>
+      <p class="err" id="gj-err" role="alert"></p>
+      <button class="btn btn--join" type="button" id="gj-go">Join</button>
+      <p class="muted small">No password needed. Someone from the team will let you in.</p>
+    </div>
+  </section>
+  <section class="login" id="guest-wait" hidden>
+    <div class="login__box">
+      <img src="/assets/img/logo-simba-films.webp" alt="" class="login__logo">
+      <h1 id="gw-title">Waiting to be let in</h1>
+      <div class="spinner" id="gw-spin" aria-hidden="true"></div>
+      <p class="muted" id="gw-text">The Simba Films team has been told you're here. Please keep this page open.</p>
+    </div>
+  </section>
+
   <section class="login" id="noteam" hidden>
     <div class="login__box">
       <img src="/assets/img/logo-simba-films.webp" alt="" class="login__logo">
@@ -62,13 +86,24 @@
       <span class="ts__label">Team space</span>
       <div class="ts__me">
         <a class="btn btn--ghost btn--sm" href="/admin/" id="to-admin" hidden>Website admin</a>
-        <span class="avatar" id="me-avatar"></span>
+        <div class="themes" role="group" aria-label="Colour theme">
+          <button type="button" data-theme-set="dark" aria-label="Dark theme" title="Dark"></button>
+          <button type="button" data-theme-set="light" aria-label="White theme" title="White"></button>
+          <button type="button" data-theme-set="yellow" aria-label="Yellow theme" title="Yellow"></button>
+        </div>
+        <button type="button" class="me-btn" id="me-btn" aria-label="My profile"><span class="avatar" id="me-avatar"></span></button>
         <button class="link" type="button" data-signout>Sign out</button>
       </div>
     </header>
 
     <aside class="ts__side" id="side">
       <a class="btn btn--ghost btn--sm side-admin" href="/admin/" id="to-admin-side" hidden>Website admin</a>
+      <div class="themes side-themes" role="group" aria-label="Colour theme">
+        <span class="muted small" style="margin-right:6px">Theme</span>
+        <button type="button" data-theme-set="dark" aria-label="Dark theme"></button>
+        <button type="button" data-theme-set="light" aria-label="White theme"></button>
+        <button type="button" data-theme-set="yellow" aria-label="Yellow theme"></button>
+      </div>
       <div class="ts__sec">
         <div class="ts__sechead"><span>Projects</span><button class="link small" type="button" id="new-project" hidden>+ New</button></div>
         <nav id="projects" class="chan-list"></nav>
@@ -81,8 +116,13 @@
         <div class="ts__sechead"><span>In a call now</span></div>
         <ul id="live" class="live-list"><li class="muted small">Nobody</li></ul>
       </div>
+      <div class="ts__sec" id="guests-sec" hidden>
+        <div class="ts__sechead"><span>Guests <b class="badge-n" id="req-count" hidden></b></span><button class="link small" type="button" id="new-guest">+ Invite</button></div>
+        <ul id="requests" class="req-list"></ul>
+        <ul id="guest-list" class="people-list"></ul>
+      </div>
       <div class="ts__sec">
-        <div class="ts__sechead"><span>Team</span></div>
+        <div class="ts__sechead"><span>Team · <span id="online-n">0</span> online</span></div>
         <ul id="people" class="people-list"></ul>
       </div>
     </aside>
@@ -159,7 +199,39 @@
     </main>
   </div>
 
+  <!-- My profile -->
+  <dialog class="dlg" id="profile">
+    <form method="dialog" class="dlg__box" id="profile-form">
+      <h2>My profile</h2>
+      <div class="pf-photo">
+        <span class="avatar avatar--xl" id="pf-avatar"></span>
+        <div class="pf-photo__btns">
+          <label class="btn btn--ghost btn--sm">Choose a photo<input type="file" id="pf-file" accept="image/*" hidden></label>
+          <button class="link" type="button" id="pf-remove">Remove photo</button>
+        </div>
+      </div>
+      <label class="f"><span>Name shown to the team</span><input type="text" id="pf-name" maxlength="40"></label>
+      <fieldset class="f"><legend>My colour in the chat</legend><div class="swatches" id="pf-colors"></div></fieldset>
+      <p class="err" id="pf-err"></p>
+      <div class="dlg__btns"><button class="btn btn--ghost" value="cancel" type="submit" formnovalidate>Cancel</button><button class="btn btn--gold" type="button" id="pf-save">Save</button></div>
+    </form>
+  </dialog>
+
+  <!-- Invite a guest -->
+  <dialog class="dlg" id="ginv">
+    <form method="dialog" class="dlg__box" id="ginv-form">
+      <h2>Invite a guest</h2>
+      <p class="muted small">A guest only sees one room: its chat and its call. No password. You let them in when they arrive. Their access ends after the time you choose.</p>
+      <label class="f"><span>Guest's email</span><input type="email" id="gi-email" required placeholder="guest@email.com"></label>
+      <label class="f"><span>Guest's name</span><input type="text" id="gi-name" placeholder="e.g. Marie (casting)"></label>
+      <label class="f"><span>Room they can enter</span><select id="gi-room"></select></label>
+      <label class="f"><span>Access lasts</span><select id="gi-days"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option><option value="30">30 days</option></select></label>
+      <div id="gi-out"></div>
+      <div class="dlg__btns"><button class="btn btn--ghost" value="cancel" type="submit" formnovalidate>Close</button><button class="btn btn--gold" type="button" id="gi-create">Create invitation</button></div>
+    </form>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="/team/team.js?v=3"></script>
+  <script type="module" src="/team/team.js?v=4"></script>
 </body>
 </html>

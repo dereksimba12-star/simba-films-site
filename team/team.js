@@ -1,13 +1,17 @@
 /* =========================================================
    SIMBA FILMS — Team space
-   Real-time chat in channels + video calls (JaaS / Jitsi)
-   with screen sharing. Every team member can use it.
+   Chat in channels (with "sent" and "seen"), who is online,
+   video calls (JaaS / Jitsi) with screen sharing, reading room,
+   member profiles and colours, and temporary guests.
    ========================================================= */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {
+  getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInAnonymously,
+  onAuthStateChanged, signOut, sendPasswordResetEmail
+} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
   getFirestore, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, collection, query, orderBy, limitToLast,
-  onSnapshot, serverTimestamp
+  onSnapshot, serverTimestamp, Timestamp
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const app = initializeApp({
@@ -25,53 +29,88 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const initials = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-const LIVE_MS = 2 * 60 * 1000; // presence older than this = not in the call anymore
+const LIVE_MS = 2.5 * 60 * 1000;   // a presence older than this = offline / not in the call
+const PERM_DEFAULTS = { call: true, chat: true, admitGuests: true, upload: false };
+const COLORS = ['#e5484d', '#f76b15', '#d4a23a', '#46a758', '#12a594', '#0090ff', '#3e63dd', '#8e4ec6', '#d6409f', '#ad7f58', '#5b5bd6', '#29a383'];
+const colorFor = (uid) => { let h = 0; for (const ch of String(uid)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; };
 
-let me = null;          // { uid, name, email, role }
+let me = null;          // { uid, name, email, role, perms, color, photo, guest, room }
 let channels = [];
-let current = null;     // channel id
+let current = null;     // open channel / project id
 let unsubMsgs = null;
-let lastSeen = {};      // channel -> ms
+let unsubReads = null;
+let lastSeen = {};      // channel -> ms (this device)
 let latest = {};        // channel -> ms of newest message
 let presence = [];
 let team = [];
+let teamById = {};
+let guests = [];
+let requests = [];
+let reads = {};         // uid -> { at, name } for the open channel
+let lastList = [];      // messages of the open channel
 let call = null;        // { api, channel }
 let heartbeat = null;
-let view = 'chat';       // chat | project | reader
+let view = 'chat';      // chat | project | reader
 let library = [];       // reading-room projects
 let pendingName = '';   // name typed on the join page
 
 try { lastSeen = JSON.parse(localStorage.getItem('simba-seen') || '{}'); } catch (e) { lastSeen = {}; }
 const saveSeen = () => { try { localStorage.setItem('simba-seen', JSON.stringify(lastSeen)); } catch (e) { /* ignore */ } };
+const can = (p) => !!me && !me.guest && (me.role === 'owner' || me.perms[p] === true);
+const isEditor = () => !!me && (me.role === 'owner' || me.role === 'editor');
 
 /* =========================================================
-   SIGN IN
+   SIGN IN — members (password) and guests (no password)
    ========================================================= */
 const params = new URLSearchParams(location.search);
+const SCREENS = ['#login', '#signup', '#guest-join', '#guest-wait', '#noteam', '#app'];
+const show = (id) => SCREENS.forEach((s) => { $(s).hidden = s !== id; });
+
 onAuthStateChanged(auth, async (user) => {
-  $('#login').hidden = $('#signup').hidden = $('#noteam').hidden = $('#app').hidden = true;
   if (!user) {
+    if (params.get('guest')) return showGuestJoin();
     if (params.get('join')) {
       const f = $('#join-form');
       f.email.value = params.get('email') || '';
       f.name.value = params.get('name') || '';
-      $('#signup').hidden = false;
-    } else $('#login').hidden = false;
-    return;
+      return show('#signup');
+    }
+    return show('#login');
   }
+  if (user.isAnonymous) return guestFlow(user);
+
   let member = null;
   try { const s = await getDoc(doc(db, 'team', user.uid)); member = s.exists() ? s.data() : null; } catch (e) { member = null; }
   if (!member) member = await claimInvite(user);
-  if (!member) { $('#noteam-uid').textContent = user.uid; $('#noteam').hidden = false; return; }
-  if (params.get('join')) history.replaceState(null, '', location.pathname + location.hash);
-  me = { uid: user.uid, email: user.email, name: member.name || user.email, role: member.role || 'member' };
-  $('#me-avatar').textContent = initials(me.name);
-  $('#me-avatar').title = `${me.name} · ${me.role}`;
-  $('#to-admin').hidden = $('#to-admin-side').hidden = !(me.role === 'owner' || me.role === 'editor');
-  $('#new-channel').hidden = $('#new-project').hidden = !(me.role === 'owner' || me.role === 'editor');
-  $('#app').hidden = false;
+  if (!member) { $('#noteam-uid').textContent = user.uid; return show('#noteam'); }
+  if (params.get('join') || params.get('guest')) history.replaceState(null, '', location.pathname + location.hash);
+  setMe(user, member);
+  show('#app');
   start();
 });
+
+function setMe(user, member) {
+  me = {
+    uid: user.uid, email: user.email, guest: false,
+    name: member.name || user.email, role: member.role || 'member',
+    perms: { ...PERM_DEFAULTS, ...(member.perms || {}) },
+    color: member.color || colorFor(user.uid), photo: member.photo || ''
+  };
+  applyMe();
+}
+
+function applyMe() {
+  $('#me-avatar').outerHTML = avatarHTML(me.uid, me.name, '', 'me-avatar');
+  $('#me-btn').title = `${me.name} · ${me.role}`;
+  $('#to-admin').hidden = $('#to-admin-side').hidden = !isEditor();
+  $('#new-channel').hidden = $('#new-project').hidden = !isEditor();
+  $('#guests-sec').hidden = !can('admitGuests');
+  $('#join').hidden = !(me.guest || can('call'));
+  const ta = $('#msg');
+  const muted = !me.guest && !can('chat');
+  ta.disabled = muted;
+  ta.placeholder = muted ? 'The owner has turned off writing for your account.' : 'Write a message…';
+}
 
 $('#login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -81,7 +120,7 @@ $('#login-form').addEventListener('submit', async (e) => {
   catch (err) { $('#login-err').textContent = 'Wrong email or password. Try again.'; }
   btn.disabled = false;
 });
-// invited person: create the account, then the invitation turns into a team card
+// invited member: create the account, then the invitation turns into a team card
 $('#join-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target; const err = $('#join-err'); err.textContent = '';
@@ -99,7 +138,7 @@ $('#join-form').addEventListener('submit', async (e) => {
   btn.disabled = false;
 });
 $('#have-account').addEventListener('click', () => {
-  $('#signup').hidden = true; $('#login').hidden = false;
+  show('#login');
   $('#login-form').email.value = $('#join-form').email.value;
 });
 
@@ -124,14 +163,95 @@ $('#forgot').addEventListener('click', async () => {
   try { await sendPasswordResetEmail(auth, email); toast('We sent you an email to choose a new password.'); }
   catch (e) { $('#login-err').textContent = 'Could not send the email. Check the address.'; }
 });
-$$('[data-signout]').forEach((b) => b.addEventListener('click', async () => { await leaveCall(); signOut(auth); }));
+$$('[data-signout]').forEach((b) => b.addEventListener('click', async () => {
+  await leaveCall();
+  if (me) await deleteDoc(doc(db, 'presence', me.uid)).catch(() => {});
+  signOut(auth);
+}));
+
+/* ---------- guests: no password, the team lets them in ---------- */
+function showGuestJoin() {
+  const name = params.get('name') || '';
+  const room = params.get('room') || '';
+  $('#gj-name').value = name;
+  $('#gj-text').textContent = room ? `Simba Films invites you to the conversation “${room}”.` : 'Simba Films invites you to a conversation.';
+  show('#guest-join');
+}
+
+$('#gj-go').addEventListener('click', async () => {
+  const name = $('#gj-name').value.trim();
+  const token = params.get('guest');
+  const err = $('#gj-err'); err.textContent = '';
+  if (!name) { err.textContent = 'Write your name first.'; $('#gj-name').focus(); return; }
+  const btn = $('#gj-go'); btn.disabled = true;
+  try {
+    const cred = auth.currentUser && auth.currentUser.isAnonymous ? { user: auth.currentUser } : await signInAnonymously(auth);
+    const inv = await getDoc(doc(db, 'guestInvites', token));
+    if (!inv.exists()) throw new Error('This invitation is not valid anymore. Ask the person who invited you for a new link.');
+    const i = inv.data();
+    await setDoc(doc(db, 'joinRequests', cred.user.uid), {
+      token, name, email: i.email || '', room: i.room, roomName: i.roomName || i.room, days: i.days || 7, status: 'waiting', at: serverTimestamp()
+    });
+    waitForAdmission(cred.user);
+  } catch (e) {
+    const code = String(e.code || '');
+    err.textContent = code.includes('admin-restricted') || code.includes('operation-not-allowed')
+      ? 'Guest access is not switched on yet. Tell the person who invited you.'
+      : (e.message && !code ? e.message : 'Could not send your request. Check your internet and try again.');
+  }
+  btn.disabled = false;
+});
+
+async function guestFlow(user) {
+  // already allowed?
+  try {
+    const g = await getDoc(doc(db, 'guests', user.uid));
+    if (g.exists() && g.data().expires && g.data().expires.toMillis() > Date.now()) return enterGuest(user, g.data());
+  } catch (e) { /* not allowed yet */ }
+  try {
+    const r = await getDoc(doc(db, 'joinRequests', user.uid));
+    if (r.exists()) return waitForAdmission(user);
+  } catch (e) { /* no request */ }
+  if (params.get('guest')) return showGuestJoin();
+  await signOut(auth);
+}
+
+let waitUnsubs = [];
+function waitForAdmission(user) {
+  show('#guest-wait');
+  $('#gw-title').textContent = 'Waiting to be let in';
+  $('#gw-spin').hidden = false;
+  $('#gw-text').textContent = 'The Simba Films team has been told you are here. Please keep this page open.';
+  waitUnsubs.forEach((u) => u()); waitUnsubs = [];
+  waitUnsubs.push(onSnapshot(doc(db, 'guests', user.uid), (s) => {
+    if (s.exists()) { waitUnsubs.forEach((u) => u()); waitUnsubs = []; enterGuest(user, s.data()); }
+  }, () => {}));
+  waitUnsubs.push(onSnapshot(doc(db, 'joinRequests', user.uid), (s) => {
+    if (s.exists() && s.data().status === 'declined') {
+      $('#gw-title').textContent = 'Not this time';
+      $('#gw-spin').hidden = true;
+      $('#gw-text').textContent = 'The team could not let you in right now. Contact the person who invited you.';
+    }
+  }, () => {}));
+}
+
+function enterGuest(user, g) {
+  me = { uid: user.uid, email: g.email || '', name: g.name || 'Guest', role: 'guest', guest: true, room: g.room, perms: {}, color: '#8a8070', photo: '' };
+  $('#app').classList.add('is-guest');
+  history.replaceState(null, '', location.pathname + '#' + g.room);
+  applyMe();
+  $('#me-btn').disabled = true;
+  show('#app');
+  startGuest(g);
+}
 
 /* =========================================================
-   START: channels, team, presence
+   START (members)
    ========================================================= */
 let started = false;
 let pendingProject = null;
 const firstChannel = () => { const c = channels.find((x) => !x.project); return c && c.id; };
+
 function start() {
   if (started) return; started = true;
 
@@ -141,7 +261,7 @@ function start() {
     if (!current) {
       const h = location.hash.slice(1);
       if (h.startsWith('p/')) { pendingProject = h.slice(2); }
-      else openChannel(channels.find((c) => c.id === h && !c.project) ? h : firstChannel());
+      else openChannel(channels.find((c) => c.id === h) ? h : firstChannel());
     }
     renderChannels();
   }, fail);
@@ -155,18 +275,25 @@ function start() {
 
   onSnapshot(collection(db, 'team'), (snap) => {
     team = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    const order = { owner: 0, editor: 1, member: 2 };
-    $('#people').innerHTML = team.sort((a, b) => (order[a.role] ?? 3) - (order[b.role] ?? 3) || String(a.name).localeCompare(String(b.name)))
-      .map((p) => `<li><span class="avatar avatar--sm">${esc(initials(p.name))}</span>${esc(p.name || p.email)}<span class="role">${esc(p.role || 'member')}</span></li>`).join('');
+    teamById = Object.fromEntries(team.map((p) => [p.id, p]));
+    const mine = teamById[me.uid];
+    if (!mine) { toast('Your access to the team has been removed.', true); setTimeout(() => signOut(auth), 1500); return; }
+    setMe(auth.currentUser, mine);
+    renderPeople();
+    if (lastList.length) renderMessages(lastList);
   }, fail);
 
   onSnapshot(collection(db, 'presence'), (snap) => {
     presence = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     renderPresence();
+    renderPeople();
+    renderGuests();
   }, fail);
-  setInterval(renderPresence, 30000);
+  setInterval(() => { renderPresence(); renderPeople(); }, 30000);
 
-  // menu on phones
+  // guests waiting at the door, and guests inside
+  if (can('admitGuests')) watchGuests();
+
   $('[data-menu]').addEventListener('click', () => {
     const open = $('#side').classList.toggle('is-open');
     $('[data-menu]').setAttribute('aria-expanded', open);
@@ -174,7 +301,22 @@ function start() {
 
   $('#new-channel').addEventListener('click', createChannel);
   $('#new-project').addEventListener('click', () => projectForm(null));
+  $('#new-guest').addEventListener('click', openGuestInvite);
+  $('#me-btn').addEventListener('click', openProfile);
   setupReadingRoom();
+  setupCommon();
+}
+
+function startGuest(g) {
+  if (started) return; started = true;
+  getDoc(doc(db, 'channels', g.room)).then((s) => {
+    if (s.exists()) channels = [{ id: g.room, ...s.data() }];
+    openChannel(g.room);
+  }).catch(() => openChannel(g.room));
+  setupCommon();
+}
+
+function setupCommon() {
   $('#join').addEventListener('click', () => joinCall(current));
   $('#leave').addEventListener('click', leaveCall);
   $('#stage-size').addEventListener('click', () => {
@@ -182,8 +324,13 @@ function start() {
     $('#stage-size').textContent = big ? 'Smaller' : 'Bigger';
   });
   setupComposer();
-  addEventListener('beforeunload', () => { if (call) deleteDoc(doc(db, 'presence', me.uid)); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) markSeen(); });
+  // online: a small heartbeat while the page is open
+  setPresence(null);
+  heartbeat = setInterval(() => setPresence(call ? call.channel : null), 60000);
+  addEventListener('pagehide', () => { deleteDoc(doc(db, 'presence', me.uid)).catch(() => {}); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { setPresence(call ? call.channel : null); markSeen(); }
+  });
 }
 
 /* ---------- channels ---------- */
@@ -196,10 +343,11 @@ function watchLatest(c) {
     if (d && d.uid === me.uid) { lastSeen[c.id] = Math.max(lastSeen[c.id] || 0, latest[c.id]); saveSeen(); }
     renderChannels();
     updateTitle();
-  });
+  }, () => {});
 }
 
 function renderChannels() {
+  if (me && me.guest) return;
   const liveIn = new Set(livePeople().map((p) => p.channel));
   renderProjects();
   $('#channels').innerHTML = channels.filter((c) => !c.project).map((c) => {
@@ -218,15 +366,22 @@ function openChannel(id) {
   const c = channels.find((x) => x.id === id) || { name: id };
   const proj = c.project && library.find((p) => p.id === c.project);
   $('#chan-title').textContent = proj ? `${proj.title} · chat` : '# ' + (c.name || id);
-  $('#chan-desc').textContent = proj ? 'Project chat' : (c.description || '');
+  $('#chan-desc').textContent = me.guest ? 'You are a guest in this conversation' : proj ? 'Project chat' : (c.description || '');
   renderChannels();
   renderPresence();
   if (unsubMsgs) unsubMsgs();
+  if (unsubReads) unsubReads();
+  reads = {}; lastList = [];
   $('#msgs').innerHTML = '<p class="empty-chat">Loading…</p>';
-  unsubMsgs = onSnapshot(query(collection(db, 'channels', id, 'messages'), orderBy('at'), limitToLast(200)), (snap) => {
-    renderMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  unsubMsgs = onSnapshot(query(collection(db, 'channels', id, 'messages'), orderBy('at'), limitToLast(200)), { includeMetadataChanges: true }, (snap) => {
+    lastList = snap.docs.map((d) => ({ id: d.id, pending: !!(d.metadata && d.metadata.hasPendingWrites), ...d.data() }));
+    renderMessages(lastList);
     markSeen();
   }, fail);
+  unsubReads = onSnapshot(collection(db, 'channels', id, 'reads'), (snap) => {
+    reads = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
+    if (lastList.length) renderMessages(lastList);
+  }, () => {});
 }
 
 async function createChannel() {
@@ -241,27 +396,56 @@ async function createChannel() {
   } catch (e) { fail(e); }
 }
 
+let lastReadWrite = {};
 function markSeen() {
-  if (!current || document.hidden) return;
+  if (!current || document.hidden || view !== 'chat') return;
   lastSeen[current] = Math.max(Date.now(), latest[current] || 0);
   saveSeen(); renderChannels(); updateTitle();
+  // tell the others "seen" (only when there is something new)
+  const newest = lastList.length ? (lastList[lastList.length - 1].at ? lastList[lastList.length - 1].at.toMillis() : Date.now()) : 0;
+  if (newest && newest > (lastReadWrite[current] || 0)) {
+    lastReadWrite[current] = newest;
+    setDoc(doc(db, 'channels', current, 'reads', me.uid), { at: serverTimestamp(), name: me.name }).catch(() => {});
+  }
 }
 function updateTitle() {
   const n = channels.filter((c) => (latest[c.id] || 0) > (lastSeen[c.id] || 0) && (c.id !== current || document.hidden)).length;
-  document.title = (n ? `(${n}) ` : '') + 'Simba Films — Team space';
+  const r = requests.length;
+  document.title = (n + r ? `(${n + r}) ` : '') + 'Simba Films — Team space';
+}
+
+/* ---------- avatars and colours ---------- */
+function personOf(uid, name, fallbackColor) {
+  const p = teamById[uid];
+  if (p) return { name: p.name || name, color: p.color || colorFor(uid), photo: p.photo || '', guest: false };
+  if (me && uid === me.uid) return { name: me.name, color: me.color, photo: me.photo, guest: me.guest };
+  return { name, color: fallbackColor || colorFor(uid), photo: '', guest: true };
+}
+function avatarHTML(uid, name, extra = '', id = '', fallbackColor) {
+  const p = personOf(uid, name, fallbackColor);
+  const style = `--c:${esc(p.color)}${p.photo ? `;background-image:url('${esc(p.photo)}')` : ''}`;
+  return `<span class="avatar ${extra}"${id ? ` id="${id}"` : ''} style="${style}">${p.photo ? '' : esc(initials(p.name))}</span>`;
 }
 
 /* ---------- messages ---------- */
 function linkify(text) {
   return esc(text).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
 }
+const TICK1 = '<svg viewBox="0 0 16 12" aria-hidden="true"><path d="M1.5 6.5l3.5 3.5 7-8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+const TICK2 = '<svg viewBox="0 0 20 12" aria-hidden="true"><path d="M1 6.5l3.5 3.5 7-8M8 9.5l.5.5 7-8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+const CLOCK = '<svg viewBox="0 0 12 12" aria-hidden="true" style="width:12px"><circle cx="6" cy="6" r="4.8" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6 3.5V6l1.8 1.2" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
+
 function renderMessages(list) {
   const box = $('#msgs');
   const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
   if (!list.length) {
-    box.innerHTML = '<p class="empty-chat">No messages yet. Say hello to the team.</p>';
+    box.innerHTML = `<p class="empty-chat">${me.guest ? 'Say hello. The team will answer here.' : 'No messages yet. Say hello to the team.'}</p>`;
     return;
   }
+  // who has read up to when (others only)
+  const readers = Object.entries(reads).filter(([uid]) => uid !== me.uid).map(([uid, r]) => ({ uid, name: r.name, at: r.at ? r.at.toMillis() : 0 }));
+  const lastMine = [...list].reverse().find((m) => m.uid === me.uid && m.type !== 'system');
+
   let html = ''; let lastDay = ''; let prev = null;
   const dayFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   const timeFmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -272,10 +456,25 @@ function renderMessages(list) {
     const cont = prev && prev.uid === m.uid && m.type !== 'system' && prev.type !== 'system' && t - prev.t < 5 * 60 * 1000;
     const mine = m.uid === me.uid;
     const canDel = mine || me.role === 'owner';
-    html += `<div class="msg${cont ? ' msg--cont' : ''}${mine ? ' msg--mine' : ''}${m.type === 'system' ? ' msg--system' : ''}">
-      <span class="avatar">${esc(initials(m.name))}</span>
-      <div>${cont ? '' : `<div class="msg__head"><span class="msg__name">${esc(m.name)}</span><span class="msg__time">${esc(timeFmt.format(t))}</span></div>`}
-        <div class="msg__text">${linkify(m.text)}</div></div>
+    const p = personOf(m.uid, m.name, m.color);
+    let tick = '';
+    if (mine && m.type !== 'system') {
+      const seenBy = m.at ? readers.filter((r) => r.at >= m.at.toMillis()) : [];
+      tick = m.pending || !m.at
+        ? `<span class="msg__tick" title="Sending">${CLOCK}</span>`
+        : seenBy.length
+          ? `<span class="msg__tick is-read" title="Seen">${TICK2}</span>`
+          : `<span class="msg__tick" title="Delivered">${TICK1}</span>`;
+    }
+    let seenLine = '';
+    if (lastMine && m.id === lastMine.id && m.at) {
+      const names = readers.filter((r) => r.at >= m.at.toMillis()).map((r) => (teamById[r.uid] && teamById[r.uid].name) || r.name || 'Guest');
+      if (names.length) seenLine = `<div class="msg__seen">Seen by ${esc(names.slice(0, 4).join(', '))}${names.length > 4 ? ` +${names.length - 4}` : ''}</div>`;
+    }
+    html += `<div class="msg${cont ? ' msg--cont' : ''}${mine ? ' msg--mine' : ''}${m.type === 'system' ? ' msg--system' : ''}" style="--c:${esc(p.color)}">
+      ${avatarHTML(m.uid, m.name, '', '', m.color)}
+      <div>${cont ? '' : `<div class="msg__head"><span class="msg__name">${esc(p.name)}</span>${m.guest ? '<span class="tag msg__guest">Guest</span>' : ''}<span class="msg__time">${esc(timeFmt.format(t))}</span></div>`}
+        <div class="msg__text">${linkify(m.text)}${tick}</div>${seenLine}</div>
       ${canDel ? `<button type="button" class="msg__del" data-del="${esc(m.id)}" aria-label="Delete message">Delete</button>` : ''}
     </div>`;
     prev = { uid: m.uid, type: m.type, t };
@@ -293,24 +492,40 @@ function setupComposer() {
   const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 180) + 'px'; };
   ta.addEventListener('input', grow);
   ta.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#composer').requestSubmit(); }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer: fine)').matches) { e.preventDefault(); $('#composer').requestSubmit(); }
   });
   $('#composer').addEventListener('submit', async (e) => {
     e.preventDefault();
     const text = ta.value.trim();
-    if (!text || !current) return;
+    if (!text || !current || ta.disabled) return;
     ta.value = ''; grow();
     try { await send(current, text); } catch (err) { ta.value = text; fail(err); }
   });
 }
 function send(channel, text, type) {
   return addDoc(collection(db, 'channels', channel, 'messages'), {
-    uid: me.uid, name: me.name, text, at: serverTimestamp(), ...(type ? { type } : {})
+    uid: me.uid, name: me.name, color: me.color, text, at: serverTimestamp(),
+    ...(type ? { type } : {}), ...(me.guest ? { guest: true } : {})
   });
 }
 
 /* =========================================================
-   CALLS (JaaS / Jitsi): video, audio, screen sharing
+   PEOPLE: online, team list
+   ========================================================= */
+const isOnline = (uid) => presence.some((p) => p.id === uid && p.at && Date.now() - p.at.toMillis() < LIVE_MS);
+function renderPeople() {
+  if (me.guest) return;
+  const order = { owner: 0, editor: 1, member: 2 };
+  const list = team.slice().sort((a, b) => (isOnline(b.id) - isOnline(a.id)) || (order[a.role] ?? 3) - (order[b.role] ?? 3) || String(a.name).localeCompare(String(b.name)));
+  $('#online-n').textContent = list.filter((p) => isOnline(p.id)).length;
+  $('#people').innerHTML = list.map((p) => {
+    const inCall = livePeople().find((x) => x.id === p.id);
+    return `<li class="${isOnline(p.id) ? 'is-online' : ''}" title="${isOnline(p.id) ? 'Online' : 'Offline'}">${avatarHTML(p.id, p.name, 'avatar--sm')}<span>${esc(p.name || p.email)}${p.id === me.uid ? ' <span class="muted small">(you)</span>' : ''}</span>${inCall ? '<span class="chan__call" style="margin-left:6px">● CALL</span>' : ''}<span class="role">${esc(p.role || 'member')}</span></li>`;
+  }).join('');
+}
+
+/* =========================================================
+   CALL PRESENCE
    ========================================================= */
 function livePeople() {
   const now = Date.now();
@@ -318,16 +533,180 @@ function livePeople() {
 }
 function renderPresence() {
   const live = livePeople();
-  $('#live').innerHTML = live.length
-    ? live.map((p) => `<li><span class="avatar avatar--sm avatar--live">${esc(initials(p.name))}</span>${esc(p.name)} <span class="muted small">#${esc(p.channel)}</span></li>`).join('')
-    : '<li class="muted small">Nobody</li>';
+  if (!me.guest) {
+    $('#live').innerHTML = live.length
+      ? live.map((p) => `<li>${avatarHTML(p.id, p.name, 'avatar--sm avatar--live')}${esc(p.name)} <span class="muted small">#${esc(p.channel)}</span></li>`).join('')
+      : '<li class="muted small">Nobody</li>';
+  }
   const here = live.filter((p) => p.channel === current);
   const pill = $('#live-pill');
   pill.hidden = here.length === 0;
   $('span', pill).textContent = `${here.length} in the call`;
-  $('#join span').textContent = call && call.channel === current ? 'In the call' : here.length ? 'Join call' : 'Start call';
+  $('#join span').textContent = call && call.channel === current ? 'In the call' : here.length ? 'Join call' : (me.guest ? 'Join call' : 'Start call');
   $('#join').disabled = !!(call && call.channel === current);
   renderChannels();
+}
+
+/* =========================================================
+   GUESTS (team side): invite, let in, remove
+   ========================================================= */
+let knownRequests = new Set();
+function watchGuests() {
+  onSnapshot(collection(db, 'joinRequests'), (snap) => {
+    requests = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((r) => r.status === 'waiting');
+    requests.forEach((r) => {
+      if (!knownRequests.has(r.id)) { knownRequests.add(r.id); toast(`${r.name} is asking to join “${r.roomName || r.room}”.`); }
+    });
+    renderGuests();
+    updateTitle();
+  }, () => {});
+  onSnapshot(collection(db, 'guests'), (snap) => {
+    guests = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    renderGuests();
+  }, () => {});
+}
+
+function roomLabel(id) {
+  const p = library.find((x) => x.id === id);
+  if (p) return p.title;
+  const c = channels.find((x) => x.id === id);
+  return '#' + ((c && c.name) || id);
+}
+
+function renderGuests() {
+  if (!me || me.guest || !can('admitGuests')) return;
+  const n = requests.length;
+  $('#req-count').hidden = !n; $('#req-count').textContent = n;
+  $('#requests').innerHTML = requests.map((r) => `<li class="req">
+      <b>${esc(r.name)}</b><small>wants to join ${esc(roomLabel(r.room))}${r.email ? ' · ' + esc(r.email) : ''}</small>
+      <div class="req__btns"><button class="btn btn--join btn--sm" type="button" data-allow="${esc(r.id)}">Allow</button><button class="btn btn--ghost btn--sm" type="button" data-decline="${esc(r.id)}">Decline</button></div>
+    </li>`).join('');
+  const now = Date.now();
+  const active = guests.filter((g) => g.expires && g.expires.toMillis() > now);
+  $('#guest-list').innerHTML = active.length ? active.map((g) => `<li class="${isOnline(g.id) ? 'is-online' : ''}">${avatarHTML(g.id, g.name, 'avatar--sm', '', '#8a8070')}<span>${esc(g.name)} <span class="muted small">${esc(roomLabel(g.room))}</span></span>
+      <button class="link small remove" type="button" data-unguest="${esc(g.id)}">Remove</button></li>`).join('')
+    : (n ? '' : '<li class="muted small">No guests</li>');
+  $$('[data-allow]').forEach((b) => b.addEventListener('click', () => allowGuest(requests.find((r) => r.id === b.dataset.allow))));
+  $$('[data-decline]').forEach((b) => b.addEventListener('click', async () => {
+    try { await setDoc(doc(db, 'joinRequests', b.dataset.decline), { status: 'declined' }, { merge: true }); } catch (e) { fail(e); }
+  }));
+  $$('[data-unguest]').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm('Remove this guest? They will lose access immediately.')) return;
+    try {
+      await deleteDoc(doc(db, 'guests', b.dataset.unguest));
+      await deleteDoc(doc(db, 'joinRequests', b.dataset.unguest)).catch(() => {});
+      toast('Guest removed.');
+    } catch (e) { fail(e); }
+  }));
+}
+
+async function allowGuest(r) {
+  if (!r) return;
+  try {
+    const days = Math.min(Math.max(Number(r.days) || 7, 1), 60);
+    await setDoc(doc(db, 'guests', r.id), {
+      name: r.name, email: r.email || '', room: r.room, allowedBy: me.uid, allowedByName: me.name,
+      at: serverTimestamp(), expires: Timestamp.fromMillis(Date.now() + days * 86400000)
+    });
+    await setDoc(doc(db, 'joinRequests', r.id), { status: 'allowed' }, { merge: true });
+    send(r.room, `${r.name} joined as a guest (let in by ${me.name}).`, 'system').catch(() => {});
+    toast(`${r.name} is in.`);
+  } catch (e) { fail(e); }
+}
+
+function openGuestInvite() {
+  const sel = $('#gi-room');
+  const rooms = channels.filter((c) => !c.project).map((c) => [c.id, '#' + (c.name || c.id)])
+    .concat(library.map((p) => [p.id, p.title + ' (project)']));
+  sel.innerHTML = rooms.map(([v, l]) => `<option value="${esc(v)}"${v === current ? ' selected' : ''}>${esc(l)}</option>`).join('');
+  $('#gi-out').innerHTML = '';
+  $('#gi-create').hidden = false;
+  $('#ginv').showModal();
+}
+
+$('#gi-create').addEventListener('click', async () => {
+  const email = $('#gi-email').value.trim().toLowerCase();
+  const name = $('#gi-name').value.trim();
+  const room = $('#gi-room').value;
+  const days = Number($('#gi-days').value) || 7;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('Write the guest\'s email.', true); $('#gi-email').focus(); return; }
+  const bytes = crypto.getRandomValues(new Uint8Array(18));
+  const token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  const roomName = roomLabel(room);
+  try {
+    await setDoc(doc(db, 'guestInvites', token), { email, name, room, roomName, days, invitedBy: me.uid, invitedByName: me.name, at: serverTimestamp() });
+  } catch (e) { return fail(e); }
+  const link = `${location.origin}/team/?guest=${token}&name=${encodeURIComponent(name)}&room=${encodeURIComponent(roomName)}`;
+  const text = `Hello${name ? ' ' + name : ''}, ${me.name} invites you to a conversation with Simba Films (${roomName}). Open this link and click the yellow "Join" button: ${link}`;
+  $('#gi-out').innerHTML = `<div class="share">
+    <strong>Send this invitation to ${esc(email)}</strong>
+    <div class="share__btns">
+      <a class="btn btn--gold btn--sm" href="mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Invitation — Simba Films')}&body=${encodeURIComponent(text)}">Send by email</a>
+      <a class="btn btn--ghost btn--sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">WhatsApp</a>
+      <button class="btn btn--ghost btn--sm" type="button" id="gi-copy">Copy link</button>
+    </div>
+    <small class="muted">When they click "Join", you will see their request under Guests. Click Allow to let them in.</small></div>`;
+  $('#gi-create').hidden = true;
+  $('#gi-copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(link); toast('Link copied.'); } catch (e) { toast('Could not copy. Use "Send by email".', true); }
+  });
+});
+$('#ginv').addEventListener('close', () => { $('#gi-email').value = ''; $('#gi-name').value = ''; });
+
+/* =========================================================
+   MY PROFILE (members): photo, colour, name
+   ========================================================= */
+let draft = null;
+function openProfile() {
+  if (!me || me.guest) return;
+  draft = { name: me.name, color: me.color, photo: me.photo };
+  $('#pf-name').value = draft.name;
+  $('#pf-err').textContent = '';
+  $('#pf-colors').innerHTML = COLORS.map((c) => `<button type="button" data-col="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${c === draft.color}"></button>`).join('');
+  paintDraft();
+  $('#profile').showModal();
+}
+function paintDraft() {
+  const a = $('#pf-avatar');
+  a.style.setProperty('--c', draft.color);
+  a.style.backgroundImage = draft.photo ? `url('${draft.photo}')` : '';
+  a.textContent = draft.photo ? '' : initials($('#pf-name').value || draft.name);
+  $$('#pf-colors [data-col]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.col === draft.color));
+}
+$('#pf-colors').addEventListener('click', (e) => { const b = e.target.closest('[data-col]'); if (b) { draft.color = b.dataset.col; paintDraft(); } });
+$('#pf-name').addEventListener('input', paintDraft);
+$('#pf-remove').addEventListener('click', () => { draft.photo = ''; paintDraft(); });
+$('#pf-file').addEventListener('change', async () => {
+  const f = $('#pf-file').files[0];
+  if (!f) return;
+  try { draft.photo = await squarePhoto(f, 160); paintDraft(); }
+  catch (e) { $('#pf-err').textContent = 'This picture could not be read. Try another one.'; }
+  $('#pf-file').value = '';
+});
+$('#pf-save').addEventListener('click', async () => {
+  const name = $('#pf-name').value.trim() || me.name;
+  try {
+    await setDoc(doc(db, 'team', me.uid), { name, color: draft.color, photo: draft.photo || '' }, { merge: true });
+    $('#profile').close();
+    toast('Profile saved.');
+  } catch (e) { $('#pf-err').textContent = 'Could not save. Try a smaller picture.'; }
+});
+
+// crop the middle of a picture to a small square JPEG (keeps it light)
+function squarePhoto(file, size) {
+  return new Promise((ok, no) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(img.naturalWidth, img.naturalHeight);
+      const c = document.createElement('canvas'); c.width = c.height = size;
+      c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); no(new Error('image')); };
+    img.src = url;
+  });
 }
 
 let jitsiScript = null;
@@ -355,6 +734,7 @@ async function joinCall(channel) {
     });
     const data = await res.json().catch(() => ({}));
     if (res.status === 501) throw new Error('Calls are not switched on yet: the JaaS keys still need to be added in Netlify.');
+    if (data.error === 'calls_not_allowed') throw new Error('The owner has turned off calls for your account.');
     if (!res.ok) throw new Error('Could not open the call (' + (data.error || res.status) + ').');
     await loadJitsi(data.appId);
 
@@ -383,7 +763,6 @@ async function joinCall(channel) {
       await setPresence(channel);
       const othersHere = livePeople().filter((p) => p.channel === channel && p.id !== me.uid).length;
       if (!othersHere) send(channel, `${me.name} started a call. Click "Join call" to come in.`, 'system').catch(() => {});
-      heartbeat = setInterval(() => setPresence(channel), 45000);
     });
     api.addListener('readyToClose', leaveCall);
     api.addListener('videoConferenceLeft', leaveCall);
@@ -399,16 +778,17 @@ async function joinCall(channel) {
 async function leaveCall() {
   if (!call) return;
   const c = call; call = null;
-  clearInterval(heartbeat); heartbeat = null;
   try { c.api.dispose(); } catch (e) { /* already closed */ }
   $('#jitsi').innerHTML = '';
   $('#stage').hidden = true;
-  try { await deleteDoc(doc(db, 'presence', me.uid)); } catch (e) { /* ignore */ }
+  await setPresence(null);
   renderPresence();
 }
 
+// online status (and which call I'm in, if any)
 function setPresence(channel) {
-  return setDoc(doc(db, 'presence', me.uid), { name: me.name, channel, at: serverTimestamp() }).catch(() => {});
+  if (!me) return Promise.resolve();
+  return setDoc(doc(db, 'presence', me.uid), { name: me.name, channel: channel || null, at: serverTimestamp(), ...(me.guest ? { guest: true } : {}) }).catch(() => {});
 }
 
 /* ---------- messages ---------- */
@@ -432,7 +812,7 @@ const STAGES = [['development', 'In development'], ['preproduction', 'Pre-produc
 const KINDS = { screenplay: 'Screenplay', treatment: 'Treatment', schedule: 'Schedule', budget: 'Budget', moodboard: 'Moodboard', other: 'Document' };
 const MAX_UPLOAD = 5.5 * 1024 * 1024;
 const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/';
-const canEdit = () => me && (me.role === 'owner' || me.role === 'editor');
+const canEdit = () => isEditor() || can('upload');
 let unsubFiles = null;
 let files = [];
 

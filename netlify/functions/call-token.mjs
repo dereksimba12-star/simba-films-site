@@ -9,13 +9,8 @@
      JAAS_PRIVATE_KEY  the private key text (-----BEGIN PRIVATE KEY----- ...)
    ========================================================= */
 import { createSign, createPrivateKey } from 'node:crypto';
+import { whoIs, guestOf, json } from '../lib/team-auth.mjs';
 
-const FIREBASE_API_KEY = 'AIzaSyDEOMcvIohuR8pTVw3NArXsJeflZd6VxWM';
-const FIRESTORE = 'https://firestore.googleapis.com/v1/projects/simba-films-8ce48/databases/(default)/documents';
-
-const json = (status, body) => new Response(JSON.stringify(body), {
-  status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }
-});
 const b64url = (buf) => Buffer.from(buf).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 
 export default async (req) => {
@@ -27,27 +22,24 @@ export default async (req) => {
   if (!appId || !kid || !privateKey) return json(501, { error: 'not_configured' });
   if (!kid.includes('/')) kid = `${appId}/${kid}`;
 
-  // 1) who is asking? (Firebase login token)
-  const idToken = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!idToken) return json(401, { error: 'not_signed_in' });
-  const look = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_API_KEY}`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken })
-  });
-  if (!look.ok) return json(401, { error: 'not_signed_in' });
-  const user = ((await look.json()).users || [])[0];
-  if (!user) return json(401, { error: 'not_signed_in' });
-
-  // 2) are they on the team? (read with their own login, so the security rules decide)
-  const t = await fetch(`${FIRESTORE}/team/${encodeURIComponent(user.localId)}`, { headers: { authorization: `Bearer ${idToken}` } });
-  if (!t.ok) return json(403, { error: 'not_on_team' });
-  const f = (await t.json()).fields || {};
-  const name = f.name?.stringValue || user.displayName || user.email || 'Team member';
-  const role = f.role?.stringValue || 'member';
+  // 1) + 2) who is asking: a team member (with the right to call) or an allowed guest
+  let person = await whoIs(req);
+  if (person.error) {
+    const g = await guestOf(req);
+    if (g.error) return json(person.status === 401 ? g.status : person.status, { error: person.error === 'not_signed_in' ? g.error : person.error });
+    person = g;
+  } else if (!person.can('call')) {
+    return json(403, { error: 'calls_not_allowed' });
+  }
+  const name = person.name;
+  const role = person.guest ? 'guest' : person.role;
+  const user = { localId: person.uid, email: person.email || '' };
 
   // 3) which room?
   let body = {};
   try { body = await req.json(); } catch { /* empty body */ }
-  const room = String(body.room || 'general').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40) || 'general';
+  const room = String(body.room || 'general').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 60) || 'general';
+  if (person.guest && room !== person.room) return json(403, { error: 'not_your_room' });
   const roomName = `simba-${room}`;
 
   // 4) sign the pass
@@ -57,7 +49,7 @@ export default async (req) => {
     aud: 'jitsi', iss: 'chat', sub: appId, room: '*',
     iat: now, nbf: now - 10, exp: now + 4 * 3600,
     context: {
-      user: { id: user.localId, name, email: user.email || '', avatar: '', moderator: role === 'owner' || role === 'editor' ? 'true' : 'false' },
+      user: { id: user.localId, name, email: user.email, avatar: '', moderator: role === 'owner' || role === 'editor' ? 'true' : 'false' },
       features: { livestreaming: false, recording: false, transcription: false, 'outbound-call': false, 'sip-outbound-call': false }
     }
   };
