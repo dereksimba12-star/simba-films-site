@@ -14,6 +14,9 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // phones and tablets: normal, steady scrolling (no screen-by-screen swiping, no heavy effects)
+  const isPhone = matchMedia('(max-width: 860px), (pointer: coarse)').matches;
+  if (isPhone) document.documentElement.classList.add('is-phone');
 
   let site = null;
   let lang = 'en';
@@ -419,7 +422,7 @@
 
   function setupScenes() {
     scenes = $$('main > .scene');
-    sceneMode = !reduceMotion && scenes.length > 1;
+    sceneMode = !reduceMotion && !isPhone && scenes.length > 1;
 
     // links (nav, buttons, logo) go to a scene
     $$('[data-go]').forEach((a) => a.addEventListener('click', (e) => {
@@ -594,8 +597,10 @@
     $$('a', menu).forEach((a) => a.addEventListener('click', () => { menu.classList.remove('is-open'); burger.setAttribute('aria-expanded', 'false'); }));
 
     buildRing();
-    addEventListener('resize', buildRing);
-    if (!reduceMotion) { startDust(); startCursorGlow(); }
+    // rebuild the bulb ring only when the width really changes (phones resize when the address bar moves)
+    let lastW = innerWidth;
+    addEventListener('resize', () => { if (innerWidth !== lastW) { lastW = innerWidth; buildRing(); } });
+    if (!reduceMotion && !isPhone) { startDust(); startCursorGlow(); }
   }
 
   // marquee bulbs around the seal, lighting one after another

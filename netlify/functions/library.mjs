@@ -36,7 +36,7 @@ export default async (req) => {
     });
   }
 
-  if (!who.canEdit) return json(403, { error: 'not_allowed' });
+  if (!who.canEdit && !who.can('upload')) return json(403, { error: 'not_allowed' });
 
   if (req.method === 'POST') {
     const project = String(url.searchParams.get('project') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 60);

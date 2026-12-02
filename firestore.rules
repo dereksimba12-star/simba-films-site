@@ -3,18 +3,30 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // ---- Who is who --------------------------------------------------
-    // team/{uid}.role = 'owner'  : everything, manages the team
-    //                   'editor' : changes the website + team space
-    //                   'member' : team space only (chat and calls)
+    // team/{uid}.role : 'owner' | 'editor' | 'member'
+    // team/{uid}.perms: { call, chat, admitGuests, upload } (owner sets them)
+    // guests/{uid}    : temporary guests, one room each, until 'expires'
+    function signedIn() { return request.auth != null; }
+    function teamDoc() { return get(/databases/$(database)/documents/team/$(request.auth.uid)); }
     function isTeam() {
-      return request.auth != null
-        && exists(/databases/$(database)/documents/team/$(request.auth.uid));
+      return signedIn() && exists(/databases/$(database)/documents/team/$(request.auth.uid));
     }
-    function role() {
-      return get(/databases/$(database)/documents/team/$(request.auth.uid)).data.role;
-    }
+    function role() { return teamDoc().data.role; }
     function isOwner() { return isTeam() && role() == 'owner'; }
     function canEdit() { return isTeam() && role() in ['owner', 'editor']; }
+    function perm(p, dflt) { return isOwner() || (isTeam() && teamDoc().data.get('perms', {}).get(p, dflt) == true); }
+    function guestDoc() { return get(/databases/$(database)/documents/guests/$(request.auth.uid)); }
+    function isGuestIn(room) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/guests/$(request.auth.uid))
+        && guestDoc().data.room == room
+        && request.time < guestDoc().data.expires;
+    }
+    function isGuest() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/guests/$(request.auth.uid))
+        && request.time < guestDoc().data.expires;
+    }
 
     // ---- Public website content -------------------------------------
     match /settings/{doc} { allow read: if true; allow write: if canEdit(); }
@@ -27,53 +39,82 @@ service cloud.firestore {
     match /team/{uid} {
       allow read: if isTeam();
       allow write: if isOwner();
-      // an invited person creates their own card, with exactly the role they were invited for
-      allow create: if request.auth != null && request.auth.uid == uid
+      // invited member creates their own card with the role they were invited for
+      allow create: if signedIn() && request.auth.uid == uid
         && exists(/databases/$(database)/documents/invites/$(request.auth.token.email.lower()))
         && request.resource.data.role == get(/databases/$(database)/documents/invites/$(request.auth.token.email.lower())).data.role
-        && request.resource.data.email.lower() == request.auth.token.email.lower();
+        && request.resource.data.email.lower() == request.auth.token.email.lower()
+        && !('perms' in request.resource.data);
+      // members change only their own name, colour and photo
+      allow update: if isTeam() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'color', 'photo'])
+        && (!('photo' in request.resource.data) || request.resource.data.photo.size() < 80000);
     }
 
-    // ---- Invitations (id = invited email, lower case) -----------------
+    // ---- Member invitations (id = invited email, lower case) ----------
     match /invites/{email} {
-      allow read: if isOwner()
-        || (request.auth != null && request.auth.token.email.lower() == email);
+      allow read: if isOwner() || (signedIn() && request.auth.token.email.lower() == email);
       allow write: if isOwner();
-      allow delete: if request.auth != null && request.auth.token.email.lower() == email;
+      allow delete: if signedIn() && request.auth.token.email.lower() == email;
     }
 
-    // ---- Team space: reading room (projects and their files) ----------
+    // ---- Guests -------------------------------------------------------
+    // guestInvites/{token}: link sent by email; the token is secret and random
+    match /guestInvites/{token} {
+      allow get: if signedIn();
+      allow list: if perm('admitGuests', true);
+      allow create, update, delete: if perm('admitGuests', true);
+    }
+    // joinRequests/{uid}: a guest asks to come in (no password, anonymous sign-in)
+    match /joinRequests/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid) || perm('admitGuests', true);
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.status == 'waiting'
+        && exists(/databases/$(database)/documents/guestInvites/$(request.resource.data.token));
+      allow update, delete: if perm('admitGuests', true);
+    }
+    // guests/{uid}: created by the team when they click "Allow"
+    match /guests/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid) || isTeam();
+      allow write: if perm('admitGuests', true);
+    }
+
+    // ---- Team space: reading room -------------------------------------
     match /library/{pid} {
       allow read: if isTeam();
-      allow write: if canEdit();
+      allow write: if canEdit() || perm('upload', false);
       match /files/{fid} {
         allow read: if isTeam();
-        allow write: if canEdit();
+        allow write: if canEdit() || perm('upload', false);
       }
     }
 
-    // ---- Team space: chat channels and messages ----------------------
+    // ---- Team space: channels, messages, read receipts ---------------
     match /channels/{cid} {
-      allow read: if isTeam();
+      allow read: if isTeam() || isGuestIn(cid);
       allow write: if canEdit();
 
       match /messages/{mid} {
-        allow read: if isTeam();
-        allow create: if isTeam()
+        allow read: if isTeam() || isGuestIn(cid);
+        allow create: if (perm('chat', true) || isGuestIn(cid))
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 4000;
-        allow delete: if isTeam()
-          && (resource.data.uid == request.auth.uid || isOwner());
+        allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isOwner());
         allow update: if false;
+      }
+      // reads/{uid}: when this person last read the channel ("Seen by")
+      match /reads/{uid} {
+        allow read: if isTeam() || isGuestIn(cid);
+        allow write: if signedIn() && request.auth.uid == uid && (isTeam() || isGuestIn(cid));
       }
     }
 
-    // ---- Team space: who is in a call right now ----------------------
+    // ---- Online status and who is in a call --------------------------
     match /presence/{uid} {
       allow read: if isTeam();
-      allow write: if isTeam() && uid == request.auth.uid;
+      allow write: if signedIn() && uid == request.auth.uid && (isTeam() || isGuest());
     }
 
     // ---- Everything else stays private --------------------------------

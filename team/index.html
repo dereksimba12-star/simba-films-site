@@ -2,14 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#000000">
   <title>Simba Films — Team space</title>
   <link rel="icon" href="/assets/img/favicon.png" type="image/png">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Source+Sans+3:wght@400;600&display=swap">
-  <link rel="stylesheet" href="/admin/admin.css?v=2">
-  <link rel="stylesheet" href="/team/team.css?v=3">
+  <script src="/admin/theme.js?v=2"></script>
+  <link rel="stylesheet" href="/admin/admin.css?v=4">
+  <link rel="stylesheet" href="/team/team.css?v=5">
 </head>
 <body class="team-body">
   <!-- LOGIN -->
@@ -42,6 +45,27 @@
     </form>
   </section>
 
+  <!-- GUEST: invitation without password -->
+  <section class="login" id="guest-join" hidden>
+    <div class="login__box">
+      <img src="/assets/img/logo-simba-films.webp" alt="Simba Films" class="login__logo">
+      <h1>You're invited</h1>
+      <p class="muted" id="gj-text">Simba Films invites you to a conversation.</p>
+      <label class="f"><span>Your name</span><input type="text" id="gj-name" required autocomplete="name"></label>
+      <p class="err" id="gj-err" role="alert"></p>
+      <button class="btn btn--join" type="button" id="gj-go">Join</button>
+      <p class="muted small">No password needed. Someone from the team will let you in.</p>
+    </div>
+  </section>
+  <section class="login" id="guest-wait" hidden>
+    <div class="login__box">
+      <img src="/assets/img/logo-simba-films.webp" alt="" class="login__logo">
+      <h1 id="gw-title">Waiting to be let in</h1>
+      <div class="spinner" id="gw-spin" aria-hidden="true"></div>
+      <p class="muted" id="gw-text">The Simba Films team has been told you're here. Please keep this page open.</p>
+    </div>
+  </section>
+
   <section class="login" id="noteam" hidden>
     <div class="login__box">
       <img src="/assets/img/logo-simba-films.webp" alt="" class="login__logo">
@@ -62,7 +86,8 @@
       <span class="ts__label">Team space</span>
       <div class="ts__me">
         <a class="btn btn--ghost btn--sm" href="/admin/" id="to-admin" hidden>Website admin</a>
-        <span class="avatar" id="me-avatar"></span>
+        <button type="button" class="icon-btn" id="settings-btn" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+        <button type="button" class="me-btn" id="me-btn" aria-label="My profile"><span class="avatar" id="me-avatar"></span></button>
         <button class="link" type="button" data-signout>Sign out</button>
       </div>
     </header>
@@ -81,8 +106,13 @@
         <div class="ts__sechead"><span>In a call now</span></div>
         <ul id="live" class="live-list"><li class="muted small">Nobody</li></ul>
       </div>
+      <div class="ts__sec" id="guests-sec" hidden>
+        <div class="ts__sechead"><span>Guests <b class="badge-n" id="req-count" hidden></b></span><button class="link small" type="button" id="new-guest">+ Invite</button></div>
+        <ul id="requests" class="req-list"></ul>
+        <ul id="guest-list" class="people-list"></ul>
+      </div>
       <div class="ts__sec">
-        <div class="ts__sechead"><span>Team</span></div>
+        <div class="ts__sechead"><span>Team · <span id="online-n">0</span> online</span></div>
         <ul id="people" class="people-list"></ul>
       </div>
     </aside>
@@ -115,14 +145,22 @@
 
       <div class="chat">
         <div class="msgs" id="msgs" aria-live="polite"></div>
+        <div class="rec-bar" id="rec-bar" hidden>
+          <button type="button" class="btn btn--ghost btn--sm" id="rec-cancel">Cancel</button>
+          <span class="rec-bar__dot"></span><span id="rec-time">0:00</span><span class="muted small">Recording…</span>
+          <button type="button" class="btn btn--gold btn--sm" id="rec-send">Send voice note</button>
+        </div>
         <form class="composer" id="composer">
           <label class="sr" for="msg">Message</label>
           <textarea id="msg" rows="1" placeholder="Write a message…" maxlength="4000"></textarea>
+          <button class="btn btn--ghost composer__mic" type="button" id="mic" aria-label="Record a voice note" title="Voice note">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+          </button>
           <button class="btn btn--gold" type="submit" aria-label="Send">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20l18-8L3 4v6l12 2-12 2z" fill="currentColor"/></svg>
           </button>
         </form>
-        <p class="hint composer-hint">Enter to send · Shift + Enter for a new line</p>
+        <p class="hint composer-hint">Enter to send · Shift + Enter for a new line · 🎤 for a voice note</p>
       </div>
 
       <!-- READING ROOM: one project -->
@@ -159,7 +197,68 @@
     </main>
   </div>
 
+  <!-- Settings -->
+  <dialog class="dlg" id="settings">
+    <form method="dialog" class="dlg__box">
+      <h2>Settings</h2>
+      <section class="set-sec">
+        <h3>Colours</h3>
+        <div class="theme-cards" role="group" aria-label="Colour theme">
+          <button type="button" data-theme-set="dark"><span class="tc tc--dark">Aa</span>Dark</button>
+          <button type="button" data-theme-set="light"><span class="tc tc--light">Aa</span>White</button>
+          <button type="button" data-theme-set="yellow"><span class="tc tc--yellow">Aa</span>Yellow</button>
+        </div>
+        <p class="muted small">The yellow theme shows all text in black.</p>
+      </section>
+      <section class="set-sec" id="set-profile">
+        <h3>My profile</h3>
+        <div class="set-row"><span class="avatar" id="set-avatar"></span><span id="set-name"></span><button class="btn btn--ghost btn--sm" type="button" id="set-edit-profile">Change photo, colour, name</button></div>
+      </section>
+      <section class="set-sec">
+        <h3>Sounds</h3>
+        <label class="set-row"><span class="switch"><input type="checkbox" id="set-sound"><span></span></span>Play a sound for new messages and guests at the door</label>
+      </section>
+      <section class="set-sec">
+        <h3>Account</h3>
+        <div class="set-row"><span class="muted small" id="set-who"></span><button class="btn btn--danger btn--sm" type="button" data-signout>Sign out</button></div>
+      </section>
+      <div class="dlg__btns"><button class="btn btn--gold" value="close" type="submit">Done</button></div>
+    </form>
+  </dialog>
+
+  <!-- My profile -->
+  <dialog class="dlg" id="profile">
+    <form method="dialog" class="dlg__box" id="profile-form">
+      <h2>My profile</h2>
+      <div class="pf-photo">
+        <span class="avatar avatar--xl" id="pf-avatar"></span>
+        <div class="pf-photo__btns">
+          <label class="btn btn--ghost btn--sm">Choose a photo<input type="file" id="pf-file" accept="image/*" hidden></label>
+          <button class="link" type="button" id="pf-remove">Remove photo</button>
+        </div>
+      </div>
+      <label class="f"><span>Name shown to the team</span><input type="text" id="pf-name" maxlength="40"></label>
+      <fieldset class="f"><legend>My colour in the chat</legend><div class="swatches" id="pf-colors"></div></fieldset>
+      <p class="err" id="pf-err"></p>
+      <div class="dlg__btns"><button class="btn btn--ghost" value="cancel" type="submit" formnovalidate>Cancel</button><button class="btn btn--gold" type="button" id="pf-save">Save</button></div>
+    </form>
+  </dialog>
+
+  <!-- Invite a guest -->
+  <dialog class="dlg" id="ginv">
+    <form method="dialog" class="dlg__box" id="ginv-form">
+      <h2>Invite a guest</h2>
+      <p class="muted small">A guest only sees one room: its chat and its call. No password. You let them in when they arrive. Their access ends after the time you choose.</p>
+      <label class="f"><span>Guest's email</span><input type="email" id="gi-email" required placeholder="guest@email.com"></label>
+      <label class="f"><span>Guest's name</span><input type="text" id="gi-name" placeholder="e.g. Marie (casting)"></label>
+      <label class="f"><span>Room they can enter</span><select id="gi-room"></select></label>
+      <label class="f"><span>Access lasts</span><select id="gi-days"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option><option value="30">30 days</option></select></label>
+      <div id="gi-out"></div>
+      <div class="dlg__btns"><button class="btn btn--ghost" value="cancel" type="submit" formnovalidate>Close</button><button class="btn btn--gold" type="button" id="gi-create">Create invitation</button></div>
+    </form>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="/team/team.js?v=3"></script>
+  <script type="module" src="/team/team.js?v=5"></script>
 </body>
 </html>
