@@ -27,3 +27,22 @@
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
     Cache-Control = "no-cache"
+
+# Old address: everything on simbafilms.org goes to the same page on simbapictures.com
+[[redirects]]
+  from = "https://simbafilms.org/*"
+  to = "https://simbapictures.com/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://www.simbafilms.org/*"
+  to = "https://simbapictures.com/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://www.simbapictures.com/*"
+  to = "https://simbapictures.com/:splat"
+  status = 301
+  force = true

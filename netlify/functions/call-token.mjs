@@ -1,6 +1,6 @@
 /* =========================================================
    /api/call-token
-   Gives a team member a pass (JWT) to join a Simba Films call
+   Gives a team member a pass (JWT) to join a Simba Pictures call
    on JaaS (Jitsi as a Service). Only people on the team get one.
 
    Netlify environment variables (Site configuration → Environment variables):

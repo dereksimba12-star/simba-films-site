@@ -1,5 +1,5 @@
 /* =========================================================
-   SIMBA FILMS — Team space
+   SIMBA PICTURES — Team space
    Chat in channels (with "sent" and "seen"), who is online,
    video calls (JaaS / Jitsi) with screen sharing, reading room,
    member profiles and colours, and temporary guests.
@@ -155,7 +155,7 @@ async function claimInvite(user) {
     const card = { name: pendingName || inv.name || user.email, email: id, role: inv.role || 'member', addedAt: new Date().toISOString().slice(0, 10), invitedBy: inv.invitedBy || '' };
     await setDoc(doc(db, 'team', user.uid), card);
     await deleteDoc(doc(db, 'invites', id)).catch(() => {});
-    toast('Welcome to the Simba Films team!');
+    toast('Welcome to the Simba Pictures team!');
     return card;
   } catch (e) { console.error(e); return null; }
 }
@@ -177,7 +177,7 @@ function showGuestJoin() {
   const name = params.get('name') || '';
   const room = params.get('room') || '';
   $('#gj-name').value = name;
-  $('#gj-text').textContent = room ? `Simba Films invites you to the conversation “${room}”.` : 'Simba Films invites you to a conversation.';
+  $('#gj-text').textContent = room ? `Simba Pictures invites you to the conversation “${room}”.` : 'Simba Pictures invites you to a conversation.';
   show('#guest-join');
 }
 
@@ -224,7 +224,7 @@ function waitForAdmission(user) {
   show('#guest-wait');
   $('#gw-title').textContent = 'Waiting to be let in';
   $('#gw-spin').hidden = false;
-  $('#gw-text').textContent = 'The Simba Films team has been told you are here. Please keep this page open.';
+  $('#gw-text').textContent = 'The Simba Pictures team has been told you are here. Please keep this page open.';
   waitUnsubs.forEach((u) => u()); waitUnsubs = [];
   waitUnsubs.push(onSnapshot(doc(db, 'guests', user.uid), (s) => {
     if (s.exists()) { waitUnsubs.forEach((u) => u()); waitUnsubs = []; enterGuest(user, s.data()); }
@@ -352,7 +352,7 @@ async function guestEnded() {
   show('#guest-wait');
   $('#gw-title').textContent = 'Thank you';
   $('#gw-spin').hidden = true;
-  $('#gw-text').textContent = 'Your guest access has ended. Thank you for your time with Simba Films.';
+  $('#gw-text').textContent = 'Your guest access has ended. Thank you for your time with Simba Pictures.';
   setTimeout(() => signOut(auth).catch(() => {}), 1500);
 }
 
@@ -456,7 +456,7 @@ function markSeen() {
 function updateTitle() {
   const n = channels.filter((c) => (latest[c.id] || 0) > (lastSeen[c.id] || 0) && (c.id !== current || document.hidden)).length;
   const r = requests.length;
-  document.title = (n + r ? `(${n + r}) ` : '') + 'Simba Films — Team space';
+  document.title = (n + r ? `(${n + r}) ` : '') + 'Simba Pictures — Team space';
 }
 
 /* ---------- avatars and colours ---------- */
@@ -695,11 +695,11 @@ $('#gi-create').addEventListener('click', async () => {
     await setDoc(doc(db, 'guestInvites', token), { email, name, room, roomName, days, invitedBy: me.uid, invitedByName: me.name, at: serverTimestamp() });
   } catch (e) { return fail(e); }
   const link = `${location.origin}/team/?guest=${token}&name=${encodeURIComponent(name)}&room=${encodeURIComponent(roomName)}`;
-  const text = `Hello${name ? ' ' + name : ''}, ${me.name} invites you to a conversation with Simba Films (${roomName}). Open this link and click the yellow "Join" button: ${link}`;
+  const text = `Hello${name ? ' ' + name : ''}, ${me.name} invites you to a conversation with Simba Pictures (${roomName}). Open this link and click the yellow "Join" button: ${link}`;
   $('#gi-out').innerHTML = `<div class="share">
     <strong>Send this invitation to ${esc(email)}</strong>
     <div class="share__btns">
-      <a class="btn btn--gold btn--sm" href="mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Invitation — Simba Films')}&body=${encodeURIComponent(text)}">Send by email</a>
+      <a class="btn btn--gold btn--sm" href="mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Invitation — Simba Pictures')}&body=${encodeURIComponent(text)}">Send by email</a>
       <a class="btn btn--ghost btn--sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">WhatsApp</a>
       <button class="btn btn--ghost btn--sm" type="button" id="gi-copy">Copy link</button>
     </div>
@@ -811,7 +811,7 @@ async function joinCall(channel) {
         disableDeepLinking: true,
         startWithAudioMuted: false,
         startWithVideoMuted: false,
-        subject: 'Simba Films · #' + channel
+        subject: 'Simba Pictures · #' + channel
       },
       interfaceConfigOverwrite: { MOBILE_APP_PROMO: false, SHOW_JITSI_WATERMARK: false }
     });

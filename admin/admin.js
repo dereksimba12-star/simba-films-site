@@ -1,5 +1,5 @@
 /* =========================================================
-   SIMBA FILMS — Admin
+   SIMBA PICTURES — Admin
    Sign in with Firebase, then edit everything the website shows.
    ========================================================= */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
@@ -287,7 +287,7 @@ async function showTexts(lang) {
 const PERM_DEFAULTS = { call: true, chat: true, admitGuests: true, upload: false };
 const ROLE_LABEL = { member: 'Member — Team space only (chat, calls, reading room)', editor: 'Editor — Team space + can change the website', owner: 'Owner — everything, and manages the team' };
 const inviteLink = (inv) => `${location.origin}/team/?join=1&email=${encodeURIComponent(inv.email)}&name=${encodeURIComponent(inv.name || '')}`;
-const inviteText = (inv) => `Hello ${inv.name || ''}, you are invited to the Simba Films team. Open this link, choose your password, and you're in: ${inviteLink(inv)}`;
+const inviteText = (inv) => `Hello ${inv.name || ''}, you are invited to the Simba Pictures team. Open this link, choose your password, and you're in: ${inviteLink(inv)}`;
 
 async function showTeam() {
   const main = $('#main');
@@ -377,7 +377,7 @@ function showShare(inv) {
     <div style="display:flex;flex-wrap:wrap;gap:8px">
       <button class="btn btn--gold btn--sm" type="button" id="copy-link">Copy link</button>
       <a class="btn btn--ghost btn--sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">WhatsApp</a>
-      <a class="btn btn--ghost btn--sm" href="mailto:${encodeURIComponent(inv.email)}?subject=${encodeURIComponent('Your invitation to the Simba Films team')}&body=${encodeURIComponent(text)}">Email</a>
+      <a class="btn btn--ghost btn--sm" href="mailto:${encodeURIComponent(inv.email)}?subject=${encodeURIComponent('Your invitation to the Simba Pictures team')}&body=${encodeURIComponent(text)}">Email</a>
     </div>
     <small class="muted">The link only works for ${esc(inv.email)}. Send it privately.</small></div>`;
   $('#copy-link').addEventListener('click', async () => {

@@ -1,5 +1,5 @@
 /* =========================================================
-   SIMBA FILMS — site script
+   SIMBA PICTURES — site script
    - loads content/site.json and builds the page
    - 4 languages (EN · LN · SW · FR)
    - "scene" navigation: the page changes with a build-up

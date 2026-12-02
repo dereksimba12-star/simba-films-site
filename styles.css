@@ -1,5 +1,5 @@
 /* =========================================================
-   SIMBA FILMS — futurist cinema theme (black & gold)
+   SIMBA PICTURES — futurist cinema theme (black & gold)
    Colours and type follow the Simba Film brand guide.
    ========================================================= */
 :root {
@@ -510,3 +510,7 @@ html.scenes .scene__inner:not(.is-long) { overflow-y: hidden; }
 html.measuring .reveal { transform: none !important; transition: none !important; }
 
 @media (min-width: 981px) and (max-width: 1280px) { .projects.is-many { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* longer name "SIMBA PICTURES": keep it clear of the buttons on small phones */
+@media (max-width: 380px) { .brand__word { letter-spacing: .16em; font-size: 12px; } }
+@media (max-width: 345px) { .brand__word { letter-spacing: .1em; font-size: 11px; } }
