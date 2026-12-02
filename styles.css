@@ -336,7 +336,10 @@ html.scenes .dots { display: flex; }
 /* =========================================================
    SCENE MODE — the page changes instead of scrolling
    ========================================================= */
-html.scenes, html.scenes body { height: 100%; overflow: hidden; }
+html.scenes, html.scenes body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+html.scenes body { position: fixed; inset: 0; width: 100%; touch-action: pan-y; }
+html.scenes.is-phone { --scene-time: 1.15s; }
+html.scenes .scene__inner { -webkit-overflow-scrolling: touch; }
 html.scenes .scene { position: fixed; inset: 0; padding: 0; visibility: hidden; z-index: 4; overflow: hidden; }
 html.scenes .scene__inner {
   position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain;
@@ -479,3 +482,5 @@ html.is-phone .reveal.is-in { transform: none; }
 html.is-phone .card:hover { transform: none; }
 html.is-phone .header { background: rgba(0,0,0,.82); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-color: rgba(212,162,58,.18); }
 html.is-phone .hero { min-height: 100svh; }
+html.scenes.is-phone .scene__inner { padding-top: 84px; padding-bottom: 40px; }
+html.scenes.is-phone .hero .scene__inner { padding: 0; }

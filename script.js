@@ -461,11 +461,11 @@
   let current = 0;
   let busy = false;
   let sceneMode = false;
-  const DURATION = 1450;
+  const DURATION = isPhone ? 1150 : 1450;
 
   function setupScenes() {
     scenes = $$('main > .scene');
-    sceneMode = !reduceMotion && !isPhone && scenes.length > 1;
+    sceneMode = !reduceMotion && scenes.length > 1;   // screen-by-screen transitions on every device
 
     // links (nav, buttons, logo) go to a scene
     $$('[data-go]').forEach((a) => a.addEventListener('click', (e) => {
@@ -505,19 +505,30 @@
     // touch swipe
     // a swipe changes scene only if the scene was already at its top/bottom
     // when the finger touched the screen (so reading a tall scene never jumps)
-    let y0 = null, couldDown = false, couldUp = false;
+    let y0 = null, x0 = 0, couldDown = false, couldUp = false;
     addEventListener('touchstart', (e) => {
       if (blocked(e)) { y0 = null; return; }
-      y0 = e.touches[0].clientY;
+      y0 = e.touches[0].clientY; x0 = e.touches[0].clientX;
       const inner = $('.scene__inner', visibleScenes()[current]);
       couldDown = canScroll(inner, true, 2);
       couldUp = canScroll(inner, false, 2);
     }, { passive: true });
+    // stop the phone's own "rubber band" bounce: when the screen can't scroll
+    // further in that direction, the finger movement only prepares the transition
+    addEventListener('touchmove', (e) => {
+      if (y0 === null) return;
+      if (busy) { e.preventDefault(); return; }
+      const dy = y0 - e.touches[0].clientY;
+      const inner = $('.scene__inner', visibleScenes()[current]);
+      const down = dy > 0;
+      if (!canScroll(inner, down, 1) || (down && !couldDown) || (!down && !couldUp)) e.preventDefault();
+    }, { passive: false });
     addEventListener('touchend', (e) => {
       if (y0 === null) return;
       const dy = y0 - e.changedTouches[0].clientY;
+      const dx = x0 - e.changedTouches[0].clientX;
       y0 = null;
-      if (Math.abs(dy) < 60 || busy) return;
+      if (Math.abs(dy) < 50 || Math.abs(dy) < Math.abs(dx) * 1.2 || busy) return;   // a clear vertical swipe only
       const down = dy > 0;
       if ((down && couldDown) || (!down && couldUp)) return;
       step(down ? 1 : -1);
