@@ -34,14 +34,15 @@ const SCHEMAS = {
       { k: 'title', l: 'Title', t: 'i18n' },
       { k: 'summary', l: 'Short description', t: 'i18n-area' },
       { k: 'status', l: 'Status', t: 'select', o: [['released', 'Released'], ['upcoming', 'Upcoming / in development']] },
-      { k: 'image', l: 'Picture (link)', t: 'image', h: 'Link to a picture, e.g. from Cloudflare R2. Leave empty to use the video picture.' },
+      { k: 'poster', l: 'Poster', t: 'image', h: 'The official film poster, standing (portrait), e.g. 1000 × 1500 px. This is what shows on the website.' },
+      { k: 'image', l: 'Picture (if no poster)', t: 'image', h: 'Used only when there is no poster. Leave empty to use the video picture.' },
       { k: 'video', l: 'Video', t: 'url', h: VIDEO_HELP },
-      { k: 'tags', l: 'Tags', t: 'tags', h: 'Separate with commas, e.g. Short · 35\', Drama, 2025' },
+      { k: 'tags', l: 'Line under the poster', t: 'tags', h: 'Separate with commas, e.g. Short 35\', Drama, 2025' },
       { k: 'order', l: 'Position', t: 'number', h: '1 = first' },
       { k: 'visible', l: 'Show on the website', t: 'bool' }
     ],
     blank: { status: 'released', visible: true, order: 99, tags: [] },
-    thumb: (d) => d.image || ytThumb(d.video),
+    thumb: (d) => d.poster || d.image || ytThumb(d.video),
     pills: (d) => [d.status === 'upcoming' ? 'Upcoming' : 'Released']
   },
   reels: {
