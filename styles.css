@@ -211,7 +211,7 @@ body.is-ready .intro__bar--bottom { transform: translateY(100%); }
 .projects { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px; }
 .card {
   position: relative; display: flex; flex-direction: column; background: var(--raised); border: 1px solid var(--line);
-  transform-style: preserve-3d; transition: transform .5s var(--ease), border-color .4s, box-shadow .4s; will-change: transform;
+  transition: transform .5s var(--ease), border-color .4s, box-shadow .4s;
 }
 .card:hover { border-color: rgba(212,162,58,.7); box-shadow: 0 30px 60px -30px rgba(212,162,58,.45); }
 .card__media { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #000; }
@@ -484,3 +484,9 @@ html.is-phone .header { background: rgba(0,0,0,.82); backdrop-filter: blur(12px)
 html.is-phone .hero { min-height: 100svh; }
 html.scenes.is-phone .scene__inner { padding-top: 84px; padding-bottom: 40px; }
 html.scenes.is-phone .hero .scene__inner { padding: 0; }
+
+/* Safari (Mac/iPhone) can drop cards that are blurred or 3D inside the moving scenes:
+   cards and showreels appear with a simple fade + slide, no blur */
+.card.reveal, .rcard.reveal, .person.reveal, .post.reveal { filter: none !important; }
+html.scenes .scene__inner { -webkit-overflow-scrolling: auto; }
+.scene:not(.is-leaving) { filter: none; }

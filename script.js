@@ -686,7 +686,7 @@
     const c = $('#dust'); const ctx = c.getContext('2d');
     let w, h, dpr, parts;
     const resize = () => {
-      dpr = Math.min(devicePixelRatio || 1, 2);
+      dpr = 1;
       w = c.width = innerWidth * dpr; h = c.height = innerHeight * dpr;
       const count = Math.round(Math.min(isPhone ? 28 : 70, innerWidth / 18));
       parts = Array.from({ length: count }, () => ({
@@ -701,10 +701,11 @@
         p.x += p.vx; p.y += p.vy; p.p += .02;
         if (p.y < -10) { p.y = h + 10; p.x = Math.random() * w; }
         if (p.x < -10) p.x = w + 10; if (p.x > w + 10) p.x = -10;
+        const a = p.a * (.6 + .4 * Math.sin(p.p));
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 3.2, 0, 6.283);
+        ctx.fillStyle = `rgba(240, 178, 50, ${a * .16})`; ctx.fill();   // soft glow (cheaper than shadowBlur)
         ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283);
-        ctx.fillStyle = `rgba(243, 213, 126, ${p.a * (.6 + .4 * Math.sin(p.p))})`;
-        ctx.shadowColor = 'rgba(240, 178, 50, .9)'; ctx.shadowBlur = 8 * dpr;
-        ctx.fill();
+        ctx.fillStyle = `rgba(243, 213, 126, ${a})`; ctx.fill();
       }
       requestAnimationFrame(draw);
     };
