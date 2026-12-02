@@ -197,19 +197,51 @@ html:has(.team-body), .team-body { height: 100%; overscroll-behavior: none; }
 .ts.is-guest .ts__label::after { content: " · Guest"; }
 
 /* ---------- voice notes ---------- */
-.composer__mic { min-width: 48px; min-height: 48px; padding: 0 12px; }
-.composer__mic svg { width: 20px; height: 20px; }
-.rec-bar { display: flex; align-items: center; gap: 12px; padding: 10px 22px; border-top: 1px solid var(--line); background: var(--raised); flex-wrap: wrap; }
-.rec-bar__dot { width: 12px; height: 12px; border-radius: 50%; background: #e5432c; box-shadow: 0 0 10px #e5432c; animation: blink 1s steps(2) infinite; }
-#rec-time { font: 700 16px/1 var(--display); font-variant-numeric: tabular-nums; }
-.rec-bar #rec-send { margin-left: auto; }
-.voice { display: inline-flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; margin-top: 2px; background: var(--raised); border: 1px solid var(--line); border-radius: 22px; max-width: 100%; }
-.voice__play { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--c, var(--gold)); color: #fff; border: 0; cursor: pointer; }
-.voice__play svg { width: 14px; height: 14px; }
-.voice__bar { position: relative; width: 150px; max-width: 40vw; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
-.voice__bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--c, var(--gold)); }
-.voice__time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 34px; }
-@media (max-width: 860px) { .rec-bar { padding: 10px; } }
+/* ---- composer buttons (WhatsApp style: mic when empty, send when typing) ---- */
+.composer { align-items: flex-end; }
+.composer__round { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; border: 0; cursor: pointer;
+  background: linear-gradient(180deg, var(--gold-light, #f3d57e), var(--gold)); color: #120d04; box-shadow: 0 6px 18px -8px rgba(212,162,58,.7); transition: transform .15s; }
+.composer__round:hover { transform: scale(1.05); }
+.composer__round:active { transform: scale(.95); }
+.composer__round svg { width: 22px; height: 22px; }
+.composer__send svg { margin-left: 3px; }
+.composer.is-empty .composer__send { display: none; }
+.composer:not(.is-empty) .composer__mic { display: none; }
+.composer textarea { border-radius: 24px; padding-left: 18px; padding-right: 18px; }
+.hint-ic { width: 12px; height: 12px; vertical-align: -1px; color: var(--gold); }
+
+/* ---- recording bar ---- */
+.rec-bar { display: flex; align-items: center; gap: 10px; padding: 10px 22px 4px; }
+.rec-bar__trash { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--raised); border: 1px solid var(--line); color: var(--muted); cursor: pointer; transition: color .2s, border-color .2s; }
+.rec-bar__trash:hover { color: #e5432c; border-color: #e5432c; }
+.rec-bar__trash svg { width: 20px; height: 20px; }
+.rec-bar__pill { flex: 1; min-width: 0; height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 18px; border-radius: 24px; background: var(--raised); border: 1px solid var(--line); }
+.rec-bar__dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #e5432c; box-shadow: 0 0 10px #e5432c; animation: blink 1s steps(2) infinite; }
+.rec-bar__time { flex: none; font-variant-numeric: tabular-nums; min-width: 36px; color: var(--ink); font-size: 15px; }
+.rec-bar__wave { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; justify-content: flex-end; gap: 3px; overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%); mask-image: linear-gradient(90deg, transparent, #000 18%); }
+.rec-bar__wave i { flex: none; width: 3px; min-height: 3px; border-radius: 2px; background: var(--gold); transition: height .1s; }
+.rec-bar__send { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; border: 0; cursor: pointer;
+  background: linear-gradient(180deg, var(--gold-light, #f3d57e), var(--gold)); color: #120d04; box-shadow: 0 6px 18px -8px rgba(212,162,58,.7); }
+.rec-bar__send svg { width: 22px; height: 22px; margin-left: 3px; }
+
+/* ---- voice note bubble ---- */
+.voice { display: flex; align-items: center; gap: 12px; padding: 10px 12px 8px 10px; margin-top: 4px; background: var(--raised); border: 1px solid var(--line); border-radius: 18px; width: 320px; max-width: 100%; box-sizing: border-box; }
+.voice__play { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--c, var(--gold)); color: #fff; border: 0; cursor: pointer; }
+.voice__play svg { width: 16px; height: 16px; }
+.voice__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.voice__wave { height: 30px; display: flex; align-items: center; justify-content: space-between; gap: 2px; overflow: hidden; cursor: pointer; }
+.voice__wave i { flex: 0 1 3px; min-width: 2px; min-height: 3px; border-radius: 2px; background: var(--ink); opacity: .28; transition: opacity .15s, background .15s; }
+.voice__wave i.on { background: var(--c, var(--gold)); opacity: 1; }
+.voice__time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1; }
+.voice__side { flex: none; width: 40px; height: 40px; display: grid; place-items: center; }
+.voice__who { position: relative; display: block; }
+.voice__who .avatar { width: 40px; height: 40px; font-size: 13px; }
+.voice__badge { position: absolute; right: -4px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--raised); color: var(--c, var(--gold)); }
+.voice__badge svg { width: 12px; height: 12px; }
+.voice__speed { font: 700 12px/1 inherit; height: 26px; min-width: 40px; padding: 0 8px; border-radius: 13px; border: 0; background: var(--line); color: var(--ink); cursor: pointer; }
+.voice.is-active .voice__who { display: none; }
+@media (max-width: 860px) { .rec-bar { padding: 8px 10px calc(4px + env(safe-area-inset-bottom)); gap: 8px; } .rec-bar__pill { padding: 0 14px; gap: 10px; } .voice { width: 280px; } }
 /* yellow theme: black text everywhere in the team space too */
 html[data-theme="yellow"] .chan, html[data-theme="yellow"] .ts__sechead, html[data-theme="yellow"] .msg__time,
 html[data-theme="yellow"] .msg__seen, html[data-theme="yellow"] .msg__tick, html[data-theme="yellow"] .people-list li,

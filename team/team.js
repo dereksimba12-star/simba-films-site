@@ -112,6 +112,7 @@ function applyMe() {
   $('#mic').hidden = muted || !window.MediaRecorder;
   $('#set-profile').hidden = me.guest;
   ta.placeholder = muted ? 'The owner has turned off writing for your account.' : 'Write a message…';
+  syncComposer();
 }
 
 $('#login-form').addEventListener('submit', async (e) => {
@@ -535,9 +536,12 @@ function renderMessages(list) {
   if (nearBottom || list[list.length - 1].uid === me.uid) box.scrollTop = box.scrollHeight;
 }
 
+function syncComposer() {
+  $('#composer').classList.toggle('is-empty', !$('#msg').value.trim() && !$('#mic').hidden);
+}
 function setupComposer() {
   const ta = $('#msg');
-  const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 180) + 'px'; };
+  const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 180) + 'px'; syncComposer(); };
   ta.addEventListener('input', grow);
   ta.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer: fine)').matches) { e.preventDefault(); $('#composer').requestSubmit(); }
@@ -1215,7 +1219,7 @@ function setupVoice() {
   $('#mic').addEventListener('click', startRecording);
   $('#rec-cancel').addEventListener('click', () => stopRecording(false));
   $('#rec-send').addEventListener('click', () => stopRecording(true));
-  $('#msgs').addEventListener('click', (e) => { const b = e.target.closest('[data-voice]'); if (b) playVoice(b); });
+  $('#msgs').addEventListener('click', (e) => { if (voiceClicks(e)) return; const b = e.target.closest('[data-voice]'); if (b) playVoice(b); });
 }
 
 function pickMime() {
@@ -1223,24 +1227,87 @@ function pickMime() {
   return types.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
 }
 
+const MIC_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+
+// Sound chain (like WhatsApp): the phone's raw microphone, then
+// low rumble removed → voice made clearer → levels evened out → louder, without distortion
+function voiceChain(ctx, stream) {
+  const src = ctx.createMediaStreamSource(stream);
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 85;
+  const clear = ctx.createBiquadFilter(); clear.type = 'peaking'; clear.frequency.value = 3200; clear.Q.value = 0.9; clear.gain.value = 3;
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -28; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.18;
+  const gain = ctx.createGain(); gain.gain.value = 2.2;
+  const limit = ctx.createDynamicsCompressor();
+  limit.threshold.value = -2; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.001; limit.release.value = 0.08;
+  const analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
+  const dest = ctx.createMediaStreamDestination();
+  src.connect(hp); hp.connect(clear); clear.connect(comp); comp.connect(gain); gain.connect(limit);
+  limit.connect(dest); limit.connect(analyser);
+  return { stream: dest.stream, analyser };
+}
+
 async function startRecording() {
   if (rec || !current) return;
+  // created during the tap, so phones allow it to run
+  const AC = window.AudioContext || window.webkitAudioContext;
+  let ctx = null;
+  try { ctx = AC ? new AC() : null; } catch (e) { ctx = null; }
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-  catch (e) { toast('Allow the microphone in your browser to record a voice note.', true); return; }
+  try {
+    // no "call mode" echo cancelling: that is what makes voice notes sound far away
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: false, channelCount: 1 } });
+  } catch (e) {
+    if (ctx) ctx.close().catch(() => {});
+    toast('Allow the microphone in your browser to record a voice note.', true); return;
+  }
+  let recStream = stream, analyser = null;
+  if (ctx) {
+    try { await ctx.resume(); const c = voiceChain(ctx, stream); recStream = c.stream; analyser = c.analyser; }
+    catch (e) { recStream = stream; analyser = null; }
+  }
   const mime = pickMime();
-  const mr = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined);
-  const r = { mr, chunks: [], stream, t0: Date.now(), mime: mr.mimeType || mime || 'audio/webm', room: current };
+  const bits = /mp4/.test(mime) ? 96000 : 64000;   // clear speech quality
+  let mr;
+  try { mr = new MediaRecorder(recStream, mime ? { mimeType: mime, audioBitsPerSecond: bits } : undefined); }
+  catch (e) { recStream = stream; analyser = null; mr = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: bits } : undefined); }
+  const r = { mr, chunks: [], stream, ctx, analyser, peaks: [], t0: Date.now(), mime: mr.mimeType || mime || 'audio/webm', room: current };
   rec = r;
   mr.ondataavailable = (e) => { if (e.data && e.data.size) r.chunks.push(e.data); };
   mr.start(250);
   $('#composer').hidden = true; $('#rec-bar').hidden = false;
   $('#rec-time').textContent = '0:00';
+  const live = $('#rec-wave'); live.innerHTML = '';
+  const buf = analyser ? new Float32Array(analyser.fftSize) : null;
   r.timer = setInterval(() => {
     const s = (Date.now() - r.t0) / 1000;
     $('#rec-time').textContent = fmtDur(s);
+    let level = 0.15 + Math.random() * 0.1;
+    if (analyser) {
+      analyser.getFloatTimeDomainData(buf);
+      let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+      level = Math.min(1, Math.sqrt(sum / buf.length) * 3.2);
+    }
+    r.peaks.push(level);
+    const bar = document.createElement('i');
+    bar.style.height = Math.max(8, level * 100) + '%';
+    live.appendChild(bar);
+    while (live.children.length > 60) live.firstChild.remove();
     if (s >= MAX_VOICE_SEC) stopRecording(true);
-  }, 250);
+  }, 100);
+}
+
+// 48 bars, each 1–9, saved with the message to draw the waveform
+function packWave(peaks) {
+  if (!peaks.length) return '';
+  const n = 48, out = [];
+  const max = Math.max(0.05, ...peaks);
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor((i / n) * peaks.length), b = Math.max(a + 1, Math.floor(((i + 1) / n) * peaks.length));
+    const seg = peaks.slice(a, b); const v = seg.reduce((x, y) => Math.max(x, y), 0) / max;
+    out.push(Math.max(1, Math.min(9, Math.round(v * 9))));
+  }
+  return out.join('');
 }
 
 function stopRecording(sendIt) {
@@ -1248,8 +1315,10 @@ function stopRecording(sendIt) {
   const r = rec; rec = null;
   clearInterval(r.timer);
   const dur = Math.round((Date.now() - r.t0) / 1000);
+  const wave = packWave(r.peaks);
   r.mr.onstop = async () => {
     r.stream.getTracks().forEach((t) => t.stop());
+    if (r.ctx) r.ctx.close().catch(() => {});
     $('#rec-bar').hidden = true; $('#composer').hidden = false;
     if (!sendIt) return;
     if (dur < 1) { toast('Too short. Hold on a little longer.', true); return; }
@@ -1260,7 +1329,7 @@ function stopRecording(sendIt) {
       const res = await fetch(`/api/voice?room=${encodeURIComponent(r.room)}`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': blob.type || 'audio/webm' }, body: blob });
       const out = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(out.error || res.status);
-      await send(r.room, '🎤 Voice note', null, { voice: { key: out.key, dur, type: out.type } });
+      await send(r.room, '🎤 Voice note', null, { voice: { key: out.key, dur, type: out.type, ...(wave ? { wave } : {}) } });
       toast('Voice note sent.');
     } catch (e) { toast('The voice note could not be sent. Check your internet and try again.', true); }
   };
@@ -1269,21 +1338,39 @@ function stopRecording(sendIt) {
 
 const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>';
 const PAUSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></svg>';
+function fakeWave(key) {   // older voice notes have no saved waveform
+  let h = 0; for (const ch of String(key)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  let s = ''; for (let i = 0; i < 48; i++) { h = (h * 1103515245 + 12345) >>> 0; s += 2 + (h >> 16) % 6; }
+  return s;
+}
 function voiceHTML(m) {
   const v = m.voice || {};
-  return `<span class="voice"><button type="button" class="voice__play" data-voice="${esc(v.key)}" aria-label="Play voice note">${PLAY_ICON}</button>
-    <span class="voice__bar"><i></i></span><span class="voice__time" data-dur="${Number(v.dur) || 0}">${fmtDur(Number(v.dur) || 0)}</span></span>`;
+  const wave = /^[1-9]{8,64}$/.test(v.wave || '') ? v.wave : fakeWave(v.key);
+  const bars = [...wave].map((d) => `<i style="height:${Math.round(d / 9 * 100)}%"></i>`).join('');
+  const mine = m.uid === me.uid;
+  return `<span class="voice${mine ? ' is-mine' : ''}"><button type="button" class="voice__play" data-voice="${esc(v.key)}" aria-label="Play voice note">${PLAY_ICON}</button>
+    <span class="voice__main"><span class="voice__wave" data-seek>${bars}</span>
+    <span class="voice__time" data-dur="${Number(v.dur) || 0}">${fmtDur(Number(v.dur) || 0)}</span></span>
+    <span class="voice__side"><button type="button" class="voice__speed" data-speed hidden>1×</button>
+      <span class="voice__who">${avatarHTML(m.uid, m.name, 'avatar--sm', '', m.color)}<span class="voice__badge">${MIC_ICON}</span></span></span></span>`;
 }
 
 const voiceCache = {};   // key -> object URL
-let playing = null;      // { audio, btn }
-async function playVoice(btn) {
+let playing = null;      // { audio, btn, key }
+const SPEEDS = [1, 1.5, 2];
+function paintWave(w, frac) {
+  const bars = $$('.voice__wave i', w); const n = Math.round(frac * bars.length);
+  bars.forEach((b, i) => b.classList.toggle('on', i < n));
+}
+async function playVoice(btn, seekFrac) {
   const key = btn.dataset.voice;
+  const w = btn.closest('.voice');
   if (playing && playing.btn === btn) {
+    if (seekFrac != null) { const d = isFinite(playing.audio.duration) ? playing.audio.duration : playing.total; playing.audio.currentTime = d * seekFrac; if (playing.audio.paused) { playing.audio.play(); btn.innerHTML = PAUSE_ICON; } return; }
     if (playing.audio.paused) { playing.audio.play(); btn.innerHTML = PAUSE_ICON; } else { playing.audio.pause(); btn.innerHTML = PLAY_ICON; }
     return;
   }
-  if (playing) { playing.audio.pause(); playing.btn.innerHTML = PLAY_ICON; playing = null; }
+  if (playing) { const pw = playing.btn.closest('.voice'); playing.audio.pause(); playing.btn.innerHTML = PLAY_ICON; if (pw) { pw.classList.remove('is-active'); $('[data-speed]', pw).hidden = true; } playing = null; }
   try {
     if (!voiceCache[key]) {
       btn.disabled = true;
@@ -1294,22 +1381,44 @@ async function playVoice(btn) {
       btn.disabled = false;
     }
     const audio = new Audio(voiceCache[key]);
-    const total = Number(btn.closest('.voice').querySelector('.voice__time').dataset.dur) || 0;
-    const els = () => { const w = playing && playing.btn.closest('.voice'); return w ? { bar: $('.voice__bar i', w), time: $('.voice__time', w) } : null; };
+    const total = Number($('.voice__time', w).dataset.dur) || 0;
+    const sp = $('[data-speed]', w); sp.hidden = false; w.classList.add('is-active');
+    audio.playbackRate = Number(sp.dataset.rate) || 1;
+    const cur = () => playing && playing.audio === audio ? playing.btn.closest('.voice') : null;
     audio.addEventListener('timeupdate', () => {
-      const e = els(); if (!e) return; const { bar, time } = e;
+      const el = cur(); if (!el) return;
       const d = isFinite(audio.duration) ? audio.duration : total;
-      bar.style.width = d ? `${Math.min(100, (audio.currentTime / d) * 100)}%` : '0';
-      time.textContent = fmtDur(audio.currentTime);
+      paintWave(el, d ? Math.min(1, audio.currentTime / d) : 0);
+      $('.voice__time', el).textContent = fmtDur(audio.currentTime);
     });
-    audio.addEventListener('ended', () => { const e = els(); if (e) { playing.btn.innerHTML = PLAY_ICON; e.bar.style.width = '0'; e.time.textContent = fmtDur(total); } playing = null; });
-    playing = { audio, btn, key };
+    audio.addEventListener('ended', () => {
+      const el = cur(); if (el) { playing.btn.innerHTML = PLAY_ICON; paintWave(el, 0); el.classList.remove('is-active'); $('[data-speed]', el).hidden = true; $('.voice__time', el).textContent = fmtDur(total); }
+      playing = null;
+    });
+    playing = { audio, btn, key, total };
     btn.innerHTML = PAUSE_ICON;
+    if (seekFrac != null) audio.addEventListener('loadedmetadata', () => { if (isFinite(audio.duration)) audio.currentTime = audio.duration * seekFrac; }, { once: true });
     await audio.play();
   } catch (e) {
     btn.disabled = false; btn.innerHTML = PLAY_ICON;
     toast('Could not play this voice note.', true);
   }
+}
+function voiceClicks(e) {
+  const sp = e.target.closest('[data-speed]');
+  if (sp) {
+    const next = SPEEDS[(SPEEDS.indexOf(Number(sp.dataset.rate) || 1) + 1) % SPEEDS.length];
+    sp.dataset.rate = next; sp.textContent = next + '×';
+    if (playing && playing.btn.closest('.voice') === sp.closest('.voice')) playing.audio.playbackRate = next;
+    return true;
+  }
+  const wv = e.target.closest('[data-seek]');
+  if (wv) {
+    const b = wv.getBoundingClientRect();
+    playVoice($('[data-voice]', wv.closest('.voice')), Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)));
+    return true;
+  }
+  return false;
 }
 
 /* =========================================================

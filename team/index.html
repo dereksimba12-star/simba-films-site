@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Source+Sans+3:wght@400;600&display=swap">
   <script src="/admin/theme.js?v=2"></script>
   <link rel="stylesheet" href="/admin/admin.css?v=4">
-  <link rel="stylesheet" href="/team/team.css?v=6">
+  <link rel="stylesheet" href="/team/team.css?v=8">
 </head>
 <body class="team-body">
   <!-- LOGIN -->
@@ -147,21 +147,28 @@
       <div class="chat">
         <div class="msgs" id="msgs" aria-live="polite"></div>
         <div class="rec-bar" id="rec-bar" hidden>
-          <button type="button" class="btn btn--ghost btn--sm" id="rec-cancel">Cancel</button>
-          <span class="rec-bar__dot"></span><span id="rec-time">0:00</span><span class="muted small">Recording…</span>
-          <button type="button" class="btn btn--gold btn--sm" id="rec-send">Send voice note</button>
+          <button type="button" class="rec-bar__trash" id="rec-cancel" aria-label="Delete recording" title="Delete">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="rec-bar__pill">
+            <span class="rec-bar__dot"></span><span class="rec-bar__time" id="rec-time">0:00</span>
+            <span class="rec-bar__wave" id="rec-wave" aria-hidden="true"></span>
+          </div>
+          <button type="button" class="rec-bar__send" id="rec-send" aria-label="Send voice note" title="Send">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20l18-8L3 4v6l12 2-12 2z" fill="currentColor"/></svg>
+          </button>
         </div>
         <form class="composer" id="composer">
           <label class="sr" for="msg">Message</label>
           <textarea id="msg" rows="1" placeholder="Write a message…" maxlength="4000"></textarea>
-          <button class="btn btn--ghost composer__mic" type="button" id="mic" aria-label="Record a voice note" title="Voice note">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+          <button class="composer__round composer__mic" type="button" id="mic" aria-label="Record a voice note" title="Voice note">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           </button>
-          <button class="btn btn--gold" type="submit" aria-label="Send">
+          <button class="composer__round composer__send" type="submit" aria-label="Send">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20l18-8L3 4v6l12 2-12 2z" fill="currentColor"/></svg>
           </button>
         </form>
-        <p class="hint composer-hint">Enter to send · Shift + Enter for a new line · 🎤 for a voice note</p>
+        <p class="hint composer-hint">Enter to send · Shift + Enter for a new line · Tap <svg class="hint-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> to record a voice note</p>
       </div>
 
       <!-- READING ROOM: one project -->
@@ -270,6 +277,6 @@
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="/team/team.js?v=6"></script>
+  <script type="module" src="/team/team.js?v=8"></script>
 </body>
 </html>
