@@ -252,7 +252,11 @@
       "modal.close": "Close",
       "reel.play": "Play",
       "reel.open": "Open on Mwinda Prime",
-      "scene.next": "Next"
+      "scene.next": "Next",
+      "nav.people": "People",
+      "people.kicker": "The people",
+      "people.title": "Directors & producers",
+      "people.read": "Read the bio"
     },
     "ln": {
       "nav.about": "Biso",
@@ -303,7 +307,11 @@
       "modal.close": "Kanga",
       "reel.play": "Tala",
       "reel.open": "Fungola na Mwinda Prime",
-      "scene.next": "Oyo elandi"
+      "scene.next": "Oyo elandi",
+      "nav.people": "Bato",
+      "people.kicker": "Bato ya Simba",
+      "people.title": "Ba réalisateur mpe ba producteur",
+      "people.read": "Tanga lisolo na ye"
     },
     "sw": {
       "nav.about": "Kuhusu",
@@ -354,7 +362,11 @@
       "modal.close": "Funga",
       "reel.play": "Cheza",
       "reel.open": "Fungua kwenye Mwinda Prime",
-      "scene.next": "Inayofuata"
+      "scene.next": "Inayofuata",
+      "nav.people": "Watu",
+      "people.kicker": "Watu wetu",
+      "people.title": "Waongozaji na watayarishaji",
+      "people.read": "Soma wasifu"
     },
     "fr": {
       "nav.about": "Le studio",
@@ -405,8 +417,32 @@
       "modal.close": "Fermer",
       "reel.play": "Lire",
       "reel.open": "Ouvrir sur Mwinda Prime",
-      "scene.next": "Suivant"
+      "scene.next": "Suivant",
+      "nav.people": "L'équipe",
+      "people.kicker": "L'équipe",
+      "people.title": "Réalisateurs & producteurs",
+      "people.read": "Lire la bio"
     }
   },
-  "videoSourcesHelp": "video accepts: YouTube link, Vimeo link, Mwinda Prime / Mux link (https://stream.mux.com/ID or mux:ID), or a direct .mp4/.webm link (e.g. from Cloudflare R2). A mwindaprime.com page link opens Mwinda Prime."
+  "videoSourcesHelp": "video accepts: YouTube link, Vimeo link, Mwinda Prime / Mux link (https://stream.mux.com/ID or mux:ID), or a direct .mp4/.webm link (e.g. from Cloudflare R2). A mwindaprime.com page link opens Mwinda Prime.",
+  "people": [
+    {
+      "name": "Derek Simba",
+      "photo": "assets/img/portraits/derek-2.webp",
+      "instagram": "https://instagram.com/derek_simba",
+      "website": "",
+      "role": {
+        "en": "Founder · Director · Writer · Cinematographer",
+        "fr": "Fondateur · Réalisateur · Scénariste · Chef opérateur",
+        "ln": "Mobandisi · Réalisateur · Mokomi · Cinéaste",
+        "sw": "Mwanzilishi · Mwongozaji · Mwandishi · Mpiga picha"
+      },
+      "bio": {
+        "en": "Derek Simba is a filmmaker — director, writer and cinematographer — and the founder of Simba Films. He creates fiction and documentaries between Switzerland and DR Congo, from the short drama Blood Coltan (2025) to the documentary Montricher: Montraid'Union.",
+        "fr": "Derek Simba est cinéaste — réalisateur, scénariste et chef opérateur — et fondateur de Simba Films. Il crée des fictions et des documentaires entre la Suisse et la RD Congo, du court métrage Blood Coltan (2025) au documentaire Montricher : Montraid'Union.",
+        "ln": "Derek Simba azali mosali ya ba filme — réalisateur, mokomi mpe cinéaste ya bilili — mpe mobandisi ya Simba Films. Asalaka ba fiction mpe ba documentaire kati na Suisse mpe RD Congo, lokola filme mokuse Blood Coltan (2025) mpe documentaire Montricher : Montraid'Union.",
+        "sw": "Derek Simba ni mtengenezaji filamu — mwongozaji, mwandishi na mpiga picha za sinema — na mwanzilishi wa Simba Films. Anatengeneza filamu na makala kati ya Uswisi na DR Kongo, kuanzia filamu fupi Blood Coltan (2025) hadi makala Montricher : Montraid'Union."
+      }
+    }
+  ]
 }
