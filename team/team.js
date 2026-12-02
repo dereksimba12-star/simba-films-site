@@ -109,6 +109,8 @@ function applyMe() {
   const ta = $('#msg');
   const muted = !me.guest && !can('chat');
   ta.disabled = muted;
+  $('#mic').hidden = muted || !window.MediaRecorder;
+  $('#set-profile').hidden = me.guest;
   ta.placeholder = muted ? 'The owner has turned off writing for your account.' : 'Write a message…';
 }
 
@@ -324,6 +326,8 @@ function setupCommon() {
     $('#stage-size').textContent = big ? 'Smaller' : 'Bigger';
   });
   setupComposer();
+  setupVoice();
+  setupSettings();
   // online: a small heartbeat while the page is open
   setPresence(null);
   heartbeat = setInterval(() => setPresence(call ? call.channel : null), 60000);
@@ -339,7 +343,9 @@ function watchLatest(c) {
   if (latestUnsubs[c.id]) return;
   latestUnsubs[c.id] = onSnapshot(query(collection(db, 'channels', c.id, 'messages'), orderBy('at'), limitToLast(1)), (snap) => {
     const d = snap.docs[0] && snap.docs[0].data();
+    const before = latest[c.id];
     latest[c.id] = d && d.at ? d.at.toMillis() : 0;
+    if (before !== undefined && latest[c.id] > before && d && d.uid !== me.uid && (c.id !== current || document.hidden)) ping();
     if (d && d.uid === me.uid) { lastSeen[c.id] = Math.max(lastSeen[c.id] || 0, latest[c.id]); saveSeen(); }
     renderChannels();
     updateTitle();
@@ -464,7 +470,7 @@ function renderMessages(list) {
         ? `<span class="msg__tick" title="Sending">${CLOCK}</span>`
         : seenBy.length
           ? `<span class="msg__tick is-read" title="Seen">${TICK2}</span>`
-          : `<span class="msg__tick" title="Delivered">${TICK1}</span>`;
+          : `<span class="msg__tick" title="Delivered">${TICK2}</span>`;
     }
     let seenLine = '';
     if (lastMine && m.id === lastMine.id && m.at) {
@@ -474,7 +480,7 @@ function renderMessages(list) {
     html += `<div class="msg${cont ? ' msg--cont' : ''}${mine ? ' msg--mine' : ''}${m.type === 'system' ? ' msg--system' : ''}" style="--c:${esc(p.color)}">
       ${avatarHTML(m.uid, m.name, '', '', m.color)}
       <div>${cont ? '' : `<div class="msg__head"><span class="msg__name">${esc(p.name)}</span>${m.guest ? '<span class="tag msg__guest">Guest</span>' : ''}<span class="msg__time">${esc(timeFmt.format(t))}</span></div>`}
-        <div class="msg__text">${linkify(m.text)}${tick}</div>${seenLine}</div>
+        <div class="msg__text">${m.voice ? voiceHTML(m) : linkify(m.text)}${tick}</div>${seenLine}</div>
       ${canDel ? `<button type="button" class="msg__del" data-del="${esc(m.id)}" aria-label="Delete message">Delete</button>` : ''}
     </div>`;
     prev = { uid: m.uid, type: m.type, t };
@@ -484,6 +490,10 @@ function renderMessages(list) {
     if (!confirm('Delete this message?')) return;
     try { await deleteDoc(doc(db, 'channels', current, 'messages', b.dataset.del)); } catch (e) { fail(e); }
   }));
+  if (playing) {  // keep the playing voice note's button in sync after a refresh
+    const nb = box.querySelector(`[data-voice="${CSS.escape(playing.key)}"]`);
+    if (nb) { nb.innerHTML = playing.audio.paused ? PLAY_ICON : PAUSE_ICON; playing.btn = nb; }
+  }
   if (nearBottom || list[list.length - 1].uid === me.uid) box.scrollTop = box.scrollHeight;
 }
 
@@ -502,10 +512,10 @@ function setupComposer() {
     try { await send(current, text); } catch (err) { ta.value = text; fail(err); }
   });
 }
-function send(channel, text, type) {
+function send(channel, text, type, extra) {
   return addDoc(collection(db, 'channels', channel, 'messages'), {
     uid: me.uid, name: me.name, color: me.color, text, at: serverTimestamp(),
-    ...(type ? { type } : {}), ...(me.guest ? { guest: true } : {})
+    ...(type ? { type } : {}), ...(me.guest ? { guest: true } : {}), ...(extra || {})
   });
 }
 
@@ -555,7 +565,7 @@ function watchGuests() {
   onSnapshot(collection(db, 'joinRequests'), (snap) => {
     requests = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((r) => r.status === 'waiting');
     requests.forEach((r) => {
-      if (!knownRequests.has(r.id)) { knownRequests.add(r.id); toast(`${r.name} is asking to join “${r.roomName || r.room}”.`); }
+      if (!knownRequests.has(r.id)) { knownRequests.add(r.id); toast(`${r.name} is asking to join “${r.roomName || r.room}”.`); ping(true); }
     });
     renderGuests();
     updateTitle();
@@ -1111,4 +1121,149 @@ function zoomReader(f) {
   if (!reader || !reader.pdf) return;
   reader.zoom = Math.min(3, Math.max(0.5, reader.zoom * f));
   layoutPdf();
+}
+
+/* =========================================================
+   SETTINGS PANEL and SOUNDS
+   ========================================================= */
+const soundOn = () => { try { return localStorage.getItem('simba-sound') !== 'off'; } catch (e) { return true; } };
+let audioCtx = null;
+function ping(strong) {
+  if (!soundOn()) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const notes = strong ? [660, 880, 990] : [740, 990];
+    notes.forEach((f, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      const t0 = audioCtx.currentTime + i * 0.12;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.18, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25);
+      o.connect(g).connect(audioCtx.destination); o.start(t0); o.stop(t0 + 0.3);
+    });
+  } catch (e) { /* sound not available */ }
+}
+
+function setupSettings() {
+  $('#settings-btn').addEventListener('click', () => {
+    if (!me.guest) {
+      $('#set-avatar').outerHTML = avatarHTML(me.uid, me.name, '', 'set-avatar');
+      $('#set-name').textContent = me.name;
+    }
+    $('#set-who').textContent = me.guest ? `${me.name} · guest` : `${me.email || ''} · ${me.role}`;
+    $('#set-sound').checked = soundOn();
+    $('#settings').showModal();
+  });
+  $('#set-sound').addEventListener('change', (e) => {
+    try { localStorage.setItem('simba-sound', e.target.checked ? 'on' : 'off'); } catch (err) { /* ignore */ }
+    if (e.target.checked) ping();
+  });
+  $('#set-edit-profile').addEventListener('click', () => { $('#settings').close(); openProfile(); });
+}
+
+/* =========================================================
+   VOICE NOTES
+   ========================================================= */
+const MAX_VOICE_SEC = 300;
+let rec = null; // { mr, chunks, stream, t0, timer, cancel, mime }
+const fmtDur = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+function setupVoice() {
+  $('#mic').addEventListener('click', startRecording);
+  $('#rec-cancel').addEventListener('click', () => stopRecording(false));
+  $('#rec-send').addEventListener('click', () => stopRecording(true));
+  $('#msgs').addEventListener('click', (e) => { const b = e.target.closest('[data-voice]'); if (b) playVoice(b); });
+}
+
+function pickMime() {
+  const types = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm'];
+  return types.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+}
+
+async function startRecording() {
+  if (rec || !current) return;
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { toast('Allow the microphone in your browser to record a voice note.', true); return; }
+  const mime = pickMime();
+  const mr = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined);
+  const r = { mr, chunks: [], stream, t0: Date.now(), mime: mr.mimeType || mime || 'audio/webm', room: current };
+  rec = r;
+  mr.ondataavailable = (e) => { if (e.data && e.data.size) r.chunks.push(e.data); };
+  mr.start(250);
+  $('#composer').hidden = true; $('#rec-bar').hidden = false;
+  $('#rec-time').textContent = '0:00';
+  r.timer = setInterval(() => {
+    const s = (Date.now() - r.t0) / 1000;
+    $('#rec-time').textContent = fmtDur(s);
+    if (s >= MAX_VOICE_SEC) stopRecording(true);
+  }, 250);
+}
+
+function stopRecording(sendIt) {
+  if (!rec) return;
+  const r = rec; rec = null;
+  clearInterval(r.timer);
+  const dur = Math.round((Date.now() - r.t0) / 1000);
+  r.mr.onstop = async () => {
+    r.stream.getTracks().forEach((t) => t.stop());
+    $('#rec-bar').hidden = true; $('#composer').hidden = false;
+    if (!sendIt) return;
+    if (dur < 1) { toast('Too short. Hold on a little longer.', true); return; }
+    const blob = new Blob(r.chunks, { type: r.mime.split(';')[0] });
+    try {
+      toast('Sending voice note…');
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch(`/api/voice?room=${encodeURIComponent(r.room)}`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': blob.type || 'audio/webm' }, body: blob });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(out.error || res.status);
+      await send(r.room, '🎤 Voice note', null, { voice: { key: out.key, dur, type: out.type } });
+      toast('Voice note sent.');
+    } catch (e) { toast('The voice note could not be sent. Check your internet and try again.', true); }
+  };
+  r.mr.stop();
+}
+
+const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>';
+const PAUSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></svg>';
+function voiceHTML(m) {
+  const v = m.voice || {};
+  return `<span class="voice"><button type="button" class="voice__play" data-voice="${esc(v.key)}" aria-label="Play voice note">${PLAY_ICON}</button>
+    <span class="voice__bar"><i></i></span><span class="voice__time" data-dur="${Number(v.dur) || 0}">${fmtDur(Number(v.dur) || 0)}</span></span>`;
+}
+
+const voiceCache = {};   // key -> object URL
+let playing = null;      // { audio, btn }
+async function playVoice(btn) {
+  const key = btn.dataset.voice;
+  if (playing && playing.btn === btn) {
+    if (playing.audio.paused) { playing.audio.play(); btn.innerHTML = PAUSE_ICON; } else { playing.audio.pause(); btn.innerHTML = PLAY_ICON; }
+    return;
+  }
+  if (playing) { playing.audio.pause(); playing.btn.innerHTML = PLAY_ICON; playing = null; }
+  try {
+    if (!voiceCache[key]) {
+      btn.disabled = true;
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch(`/api/voice?key=${encodeURIComponent(key)}`, { headers: { authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new Error(res.status);
+      voiceCache[key] = URL.createObjectURL(await res.blob());
+      btn.disabled = false;
+    }
+    const audio = new Audio(voiceCache[key]);
+    const total = Number(btn.closest('.voice').querySelector('.voice__time').dataset.dur) || 0;
+    const els = () => { const w = playing && playing.btn.closest('.voice'); return w ? { bar: $('.voice__bar i', w), time: $('.voice__time', w) } : null; };
+    audio.addEventListener('timeupdate', () => {
+      const e = els(); if (!e) return; const { bar, time } = e;
+      const d = isFinite(audio.duration) ? audio.duration : total;
+      bar.style.width = d ? `${Math.min(100, (audio.currentTime / d) * 100)}%` : '0';
+      time.textContent = fmtDur(audio.currentTime);
+    });
+    audio.addEventListener('ended', () => { const e = els(); if (e) { playing.btn.innerHTML = PLAY_ICON; e.bar.style.width = '0'; e.time.textContent = fmtDur(total); } playing = null; });
+    playing = { audio, btn, key };
+    btn.innerHTML = PAUSE_ICON;
+    await audio.play();
+  } catch (e) {
+    btn.disabled = false; btn.innerHTML = PLAY_ICON;
+    toast('Could not play this voice note.', true);
+  }
 }

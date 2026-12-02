@@ -10,9 +10,9 @@
   <title>Simba Films — Team space</title>
   <link rel="icon" href="/assets/img/favicon.png" type="image/png">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Source+Sans+3:wght@400;600&display=swap">
-  <script src="/admin/theme.js?v=1"></script>
-  <link rel="stylesheet" href="/admin/admin.css?v=3">
-  <link rel="stylesheet" href="/team/team.css?v=4">
+  <script src="/admin/theme.js?v=2"></script>
+  <link rel="stylesheet" href="/admin/admin.css?v=4">
+  <link rel="stylesheet" href="/team/team.css?v=5">
 </head>
 <body class="team-body">
   <!-- LOGIN -->
@@ -86,11 +86,7 @@
       <span class="ts__label">Team space</span>
       <div class="ts__me">
         <a class="btn btn--ghost btn--sm" href="/admin/" id="to-admin" hidden>Website admin</a>
-        <div class="themes" role="group" aria-label="Colour theme">
-          <button type="button" data-theme-set="dark" aria-label="Dark theme" title="Dark"></button>
-          <button type="button" data-theme-set="light" aria-label="White theme" title="White"></button>
-          <button type="button" data-theme-set="yellow" aria-label="Yellow theme" title="Yellow"></button>
-        </div>
+        <button type="button" class="icon-btn" id="settings-btn" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
         <button type="button" class="me-btn" id="me-btn" aria-label="My profile"><span class="avatar" id="me-avatar"></span></button>
         <button class="link" type="button" data-signout>Sign out</button>
       </div>
@@ -98,12 +94,6 @@
 
     <aside class="ts__side" id="side">
       <a class="btn btn--ghost btn--sm side-admin" href="/admin/" id="to-admin-side" hidden>Website admin</a>
-      <div class="themes side-themes" role="group" aria-label="Colour theme">
-        <span class="muted small" style="margin-right:6px">Theme</span>
-        <button type="button" data-theme-set="dark" aria-label="Dark theme"></button>
-        <button type="button" data-theme-set="light" aria-label="White theme"></button>
-        <button type="button" data-theme-set="yellow" aria-label="Yellow theme"></button>
-      </div>
       <div class="ts__sec">
         <div class="ts__sechead"><span>Projects</span><button class="link small" type="button" id="new-project" hidden>+ New</button></div>
         <nav id="projects" class="chan-list"></nav>
@@ -155,14 +145,22 @@
 
       <div class="chat">
         <div class="msgs" id="msgs" aria-live="polite"></div>
+        <div class="rec-bar" id="rec-bar" hidden>
+          <button type="button" class="btn btn--ghost btn--sm" id="rec-cancel">Cancel</button>
+          <span class="rec-bar__dot"></span><span id="rec-time">0:00</span><span class="muted small">Recording…</span>
+          <button type="button" class="btn btn--gold btn--sm" id="rec-send">Send voice note</button>
+        </div>
         <form class="composer" id="composer">
           <label class="sr" for="msg">Message</label>
           <textarea id="msg" rows="1" placeholder="Write a message…" maxlength="4000"></textarea>
+          <button class="btn btn--ghost composer__mic" type="button" id="mic" aria-label="Record a voice note" title="Voice note">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+          </button>
           <button class="btn btn--gold" type="submit" aria-label="Send">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20l18-8L3 4v6l12 2-12 2z" fill="currentColor"/></svg>
           </button>
         </form>
-        <p class="hint composer-hint">Enter to send · Shift + Enter for a new line</p>
+        <p class="hint composer-hint">Enter to send · Shift + Enter for a new line · 🎤 for a voice note</p>
       </div>
 
       <!-- READING ROOM: one project -->
@@ -199,6 +197,35 @@
     </main>
   </div>
 
+  <!-- Settings -->
+  <dialog class="dlg" id="settings">
+    <form method="dialog" class="dlg__box">
+      <h2>Settings</h2>
+      <section class="set-sec">
+        <h3>Colours</h3>
+        <div class="theme-cards" role="group" aria-label="Colour theme">
+          <button type="button" data-theme-set="dark"><span class="tc tc--dark">Aa</span>Dark</button>
+          <button type="button" data-theme-set="light"><span class="tc tc--light">Aa</span>White</button>
+          <button type="button" data-theme-set="yellow"><span class="tc tc--yellow">Aa</span>Yellow</button>
+        </div>
+        <p class="muted small">The yellow theme shows all text in black.</p>
+      </section>
+      <section class="set-sec" id="set-profile">
+        <h3>My profile</h3>
+        <div class="set-row"><span class="avatar" id="set-avatar"></span><span id="set-name"></span><button class="btn btn--ghost btn--sm" type="button" id="set-edit-profile">Change photo, colour, name</button></div>
+      </section>
+      <section class="set-sec">
+        <h3>Sounds</h3>
+        <label class="set-row"><span class="switch"><input type="checkbox" id="set-sound"><span></span></span>Play a sound for new messages and guests at the door</label>
+      </section>
+      <section class="set-sec">
+        <h3>Account</h3>
+        <div class="set-row"><span class="muted small" id="set-who"></span><button class="btn btn--danger btn--sm" type="button" data-signout>Sign out</button></div>
+      </section>
+      <div class="dlg__btns"><button class="btn btn--gold" value="close" type="submit">Done</button></div>
+    </form>
+  </dialog>
+
   <!-- My profile -->
   <dialog class="dlg" id="profile">
     <form method="dialog" class="dlg__box" id="profile-form">
@@ -232,6 +259,6 @@
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="/team/team.js?v=4"></script>
+  <script type="module" src="/team/team.js?v=5"></script>
 </body>
 </html>

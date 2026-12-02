@@ -268,7 +268,7 @@ async function showTeam() {
     ${owner ? `<section class="row" style="margin-bottom:30px">
       <h3 style="font-size:16px;text-transform:uppercase">Invite someone</h3>
       <form class="form" id="inv" style="gap:14px">
-        <label class="f"><span>Name</span><input type="text" name="name" required placeholder="e.g. Josué Kabeya"></label>
+        <label class="f"><span>Name</span><input type="text" name="name" required placeholder="e.g. Grace Mbuyi"></label>
         <label class="f"><span>Email</span><input type="email" name="email" required placeholder="their@email.com"></label>
         <label class="f"><span>Role</span><select name="role">${Object.entries(ROLE_LABEL).map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select></label>
         <div><button class="btn btn--gold" type="submit">Create invitation</button></div>
@@ -469,3 +469,6 @@ function fail(e) {
   const denied = String(e && (e.code || e.message)).includes('permission');
   toast(denied ? 'Not allowed: your account cannot change this.' : 'Something went wrong. Check your internet and try again.', true);
 }
+
+/* ---------- settings panel ---------- */
+$('#settings-btn').addEventListener('click', () => $('#settings').showModal());

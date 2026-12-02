@@ -150,16 +150,12 @@
 .msg--mine .msg__name { color: var(--c, var(--gold-text)); }
 .msg__tick { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; font-size: 12px; color: var(--muted); vertical-align: middle; }
 .msg__tick svg { width: 16px; height: 12px; }
-.msg__tick.is-read { color: #3aa0ff; }
+.msg__tick.is-read { color: #00c2ff; }
+html[data-theme="light"] .msg__tick.is-read, html[data-theme="yellow"] .msg__tick.is-read { color: #0067d6; }
 .msg__seen { margin-top: 2px; font-size: 12px; color: var(--muted); }
 .msg__guest { margin-left: 6px; }
 
 /* ---------- dialogs ---------- */
-.dlg { padding: 0; border: 1px solid var(--line); background: var(--surface); color: var(--ink); width: min(480px, calc(100% - 24px)); max-height: calc(100dvh - 24px); }
-.dlg::backdrop { background: rgba(0,0,0,.7); backdrop-filter: blur(4px); }
-.dlg__box { display: grid; gap: 16px; padding: 24px; }
-.dlg__box h2 { font-size: 20px; text-transform: uppercase; }
-.dlg__btns { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 .pf-photo { display: flex; align-items: center; gap: 18px; }
 .pf-photo__btns { display: grid; gap: 4px; justify-items: start; }
 .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -199,3 +195,30 @@ html:has(.team-body), .team-body { height: 100%; overscroll-behavior: none; }
 .ts.is-guest { grid-template-columns: 1fr; }
 .ts.is-guest .ts__side, .ts.is-guest .ts__menu, .ts.is-guest #to-admin { display: none !important; }
 .ts.is-guest .ts__label::after { content: " · Guest"; }
+
+/* ---------- voice notes ---------- */
+.composer__mic { min-width: 48px; min-height: 48px; padding: 0 12px; }
+.composer__mic svg { width: 20px; height: 20px; }
+.rec-bar { display: flex; align-items: center; gap: 12px; padding: 10px 22px; border-top: 1px solid var(--line); background: var(--raised); flex-wrap: wrap; }
+.rec-bar__dot { width: 12px; height: 12px; border-radius: 50%; background: #e5432c; box-shadow: 0 0 10px #e5432c; animation: blink 1s steps(2) infinite; }
+#rec-time { font: 700 16px/1 var(--display); font-variant-numeric: tabular-nums; }
+.rec-bar #rec-send { margin-left: auto; }
+.voice { display: inline-flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; margin-top: 2px; background: var(--raised); border: 1px solid var(--line); border-radius: 22px; max-width: 100%; }
+.voice__play { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--c, var(--gold)); color: #fff; border: 0; cursor: pointer; }
+.voice__play svg { width: 14px; height: 14px; }
+.voice__bar { position: relative; width: 150px; max-width: 40vw; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.voice__bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--c, var(--gold)); }
+.voice__time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 34px; }
+@media (max-width: 860px) { .rec-bar { padding: 10px; } }
+/* yellow theme: black text everywhere in the team space too */
+html[data-theme="yellow"] .chan, html[data-theme="yellow"] .ts__sechead, html[data-theme="yellow"] .msg__time,
+html[data-theme="yellow"] .msg__seen, html[data-theme="yellow"] .msg__tick, html[data-theme="yellow"] .people-list li,
+html[data-theme="yellow"] .people-list .role, html[data-theme="yellow"] .day, html[data-theme="yellow"] .tag,
+html[data-theme="yellow"] .file__meta, html[data-theme="yellow"] .voice__time, html[data-theme="yellow"] .ts__label,
+html[data-theme="yellow"] .live-pill, html[data-theme="yellow"] .chan__call, html[data-theme="yellow"] .msg--system .msg__text,
+html[data-theme="yellow"] .empty-chat, html[data-theme="yellow"] .msg__del { color: #000; }
+html[data-theme="yellow"] .msg__name { color: #000; text-decoration: underline 3px var(--c); text-underline-offset: 4px; }
+html[data-theme="yellow"] .chan__dot { background: #000; box-shadow: none; }
+
+html[data-theme="yellow"] .avatar { color: #000; text-shadow: none; }
+html[data-theme="yellow"] .badge-n { background: #000; color: #f6cf4a; }

@@ -157,3 +157,34 @@ html[data-theme="light"] .side__nav button[aria-current="true"] { background: rg
 .switch input:checked + span::after { transform: translateX(18px); background: var(--on-gold); }
 .switch input:disabled + span { opacity: .45; }
 .switch input:focus-visible + span { outline: 2px solid var(--gold-light); outline-offset: 2px; }
+
+/* ---------- settings panel (admin + team space) ---------- */
+.dlg { padding: 0; border: 1px solid var(--line); background: var(--surface); color: var(--ink); width: min(480px, calc(100% - 24px)); max-height: calc(100dvh - 24px); }
+.dlg::backdrop { background: rgba(0,0,0,.7); backdrop-filter: blur(4px); }
+.dlg__box { display: grid; gap: 16px; padding: 24px; }
+.dlg__box h2 { font-size: 20px; text-transform: uppercase; }
+.dlg__btns { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.set-sec { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.set-sec h3 { font: 700 11px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
+.set-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.set-row .btn { margin-left: auto; }
+.theme-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.theme-cards button { display: grid; justify-items: center; gap: 8px; padding: 12px 6px; background: var(--raised); border: 2px solid var(--line); color: var(--ink); font: 700 12px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.theme-cards button[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--surface) inset; }
+.tc { display: grid; place-items: center; width: 100%; height: 54px; font: 800 20px/1 var(--display); border: 1px solid rgba(128,128,128,.4); }
+.tc--dark { background: #0b0906; color: #f6efdd; }
+.tc--light { background: #fff; color: #16120b; }
+.tc--yellow { background: #f2c230; color: #000; }
+.set-btn svg, .icon-btn svg { width: 18px; height: 18px; }
+.icon-btn { width: 40px; height: 40px; display: grid; place-items: center; background: none; border: 1px solid var(--line); border-radius: 50%; color: var(--ink); cursor: pointer; }
+.icon-btn:hover { border-color: var(--gold); }
+
+/* ---------- yellow theme: every text black ---------- */
+html[data-theme="yellow"] body, html[data-theme="yellow"] .muted, html[data-theme="yellow"] .hint,
+html[data-theme="yellow"] small, html[data-theme="yellow"] .f > span, html[data-theme="yellow"] .f legend,
+html[data-theme="yellow"] th, html[data-theme="yellow"] .item__meta .pill, html[data-theme="yellow"] .link { color: #000; }
+html[data-theme="yellow"] input::placeholder, html[data-theme="yellow"] textarea::placeholder { color: #4a3d00; }
+html[data-theme="yellow"] .btn--ghost, html[data-theme="yellow"] .btn--danger { color: #000; border-color: #000; }
+html[data-theme="yellow"] .pill { color: #000; border-color: #000; }
+html[data-theme="yellow"] .pill--gold { color: #f6cf4a; background: #000; }
+html[data-theme="yellow"] .err { color: #6b0f00; }
