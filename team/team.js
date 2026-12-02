@@ -112,6 +112,7 @@ function applyMe() {
   $('#mic').hidden = muted || !window.MediaRecorder;
   $('#set-profile').hidden = me.guest;
   ta.placeholder = muted ? 'The owner has turned off writing for your account.' : 'Write a message…';
+  syncComposer();
 }
 
 $('#login-form').addEventListener('submit', async (e) => {
@@ -535,9 +536,12 @@ function renderMessages(list) {
   if (nearBottom || list[list.length - 1].uid === me.uid) box.scrollTop = box.scrollHeight;
 }
 
+function syncComposer() {
+  $('#composer').classList.toggle('is-empty', !$('#msg').value.trim() && !$('#mic').hidden);
+}
 function setupComposer() {
   const ta = $('#msg');
-  const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 180) + 'px'; };
+  const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 180) + 'px'; syncComposer(); };
   ta.addEventListener('input', grow);
   ta.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer: fine)').matches) { e.preventDefault(); $('#composer').requestSubmit(); }
@@ -1346,8 +1350,9 @@ function voiceHTML(m) {
   const mine = m.uid === me.uid;
   return `<span class="voice${mine ? ' is-mine' : ''}"><button type="button" class="voice__play" data-voice="${esc(v.key)}" aria-label="Play voice note">${PLAY_ICON}</button>
     <span class="voice__main"><span class="voice__wave" data-seek>${bars}</span>
-    <span class="voice__meta"><span class="voice__time" data-dur="${Number(v.dur) || 0}">${fmtDur(Number(v.dur) || 0)}</span><button type="button" class="voice__speed" data-speed hidden>1×</button></span></span>
-    <span class="voice__mic">${MIC_ICON}</span></span>`;
+    <span class="voice__time" data-dur="${Number(v.dur) || 0}">${fmtDur(Number(v.dur) || 0)}</span></span>
+    <span class="voice__side"><button type="button" class="voice__speed" data-speed hidden>1×</button>
+      <span class="voice__who">${avatarHTML(m.uid, m.name, 'avatar--sm', '', m.color)}<span class="voice__badge">${MIC_ICON}</span></span></span></span>`;
 }
 
 const voiceCache = {};   // key -> object URL
@@ -1365,7 +1370,7 @@ async function playVoice(btn, seekFrac) {
     if (playing.audio.paused) { playing.audio.play(); btn.innerHTML = PAUSE_ICON; } else { playing.audio.pause(); btn.innerHTML = PLAY_ICON; }
     return;
   }
-  if (playing) { playing.audio.pause(); playing.btn.innerHTML = PLAY_ICON; playing = null; }
+  if (playing) { const pw = playing.btn.closest('.voice'); playing.audio.pause(); playing.btn.innerHTML = PLAY_ICON; if (pw) { pw.classList.remove('is-active'); $('[data-speed]', pw).hidden = true; } playing = null; }
   try {
     if (!voiceCache[key]) {
       btn.disabled = true;
@@ -1377,7 +1382,7 @@ async function playVoice(btn, seekFrac) {
     }
     const audio = new Audio(voiceCache[key]);
     const total = Number($('.voice__time', w).dataset.dur) || 0;
-    const sp = $('[data-speed]', w); sp.hidden = false;
+    const sp = $('[data-speed]', w); sp.hidden = false; w.classList.add('is-active');
     audio.playbackRate = Number(sp.dataset.rate) || 1;
     const cur = () => playing && playing.audio === audio ? playing.btn.closest('.voice') : null;
     audio.addEventListener('timeupdate', () => {
@@ -1387,7 +1392,7 @@ async function playVoice(btn, seekFrac) {
       $('.voice__time', el).textContent = fmtDur(audio.currentTime);
     });
     audio.addEventListener('ended', () => {
-      const el = cur(); if (el) { playing.btn.innerHTML = PLAY_ICON; paintWave(el, 0); $('.voice__time', el).textContent = fmtDur(total); }
+      const el = cur(); if (el) { playing.btn.innerHTML = PLAY_ICON; paintWave(el, 0); el.classList.remove('is-active'); $('[data-speed]', el).hidden = true; $('.voice__time', el).textContent = fmtDur(total); }
       playing = null;
     });
     playing = { audio, btn, key, total };
