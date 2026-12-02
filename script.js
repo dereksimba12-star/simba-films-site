@@ -305,10 +305,13 @@
     const dev = t('work.dev') || 'In development';
     const up = t('work.upcoming') || 'Upcoming';
     const box = $('[data-projects]');
-    box.innerHTML = (site.projects || []).map((p, i) => {
+    const list = site.projects || [];
+    box.classList.toggle('is-many', list.length > 4);
+    box.innerHTML = list.map((p, i) => {
       const status = p.status === 'upcoming' ? 'upcoming' : 'released';
       const v = parseVideo(p.video);
-      const img = p.image || (v && v.thumb) || '';
+      const poster = p.poster || '';
+      const img = poster || p.image || (v && v.thumb) || '';
       const media = img
         ? `<img src="${esc(img)}" alt="${esc(pick(p.title))}" loading="lazy" onerror="this.remove()">`
         : `<div class="card__dev"><span>${esc(dev)}</span></div>`;
@@ -317,13 +320,12 @@
       const link = v ? `<button class="card__link" type="button" data-play-project="${i}" aria-label="${esc(watch)}: ${esc(pick(p.title))}"></button>` : '';
       const tags = (p.tags || []).map((tg) => `<li>${esc(pick(tg))}</li>`).join('');
       const hidden = filter !== 'all' && filter !== status ? ' is-hidden' : '';
-      return `<article class="card reveal${hidden}" data-tilt data-status="${status}">
-        <div class="card__media">${media}${badge}${play}</div>
-        <div class="card__body">
-          <h3 class="card__title">${esc(pick(p.title))}</h3>
-          <p>${esc(pick(p.summary))}</p>
-          <ul class="tags">${tags}</ul>
-        </div>${link}
+      // a real poster already shows the title: the title panel only slides up on hover
+      return `<article class="card reveal${poster ? ' has-poster' : ''}${hidden}" data-tilt data-status="${status}">
+        <div class="card__media">${media}${badge}${play}
+          <div class="card__info"><h3 class="card__title">${esc(pick(p.title))}</h3>${pick(p.summary) ? `<p>${esc(pick(p.summary))}</p>` : ''}</div>
+        </div>
+        ${tags ? `<ul class="card__tags">${tags}</ul>` : ''}${link}
       </article>`;
     }).join('');
     setupTilt();
