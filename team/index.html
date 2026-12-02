@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Source+Sans+3:wght@400;600&display=swap">
   <script src="/admin/theme.js?v=2"></script>
   <link rel="stylesheet" href="/admin/admin.css?v=4">
-  <link rel="stylesheet" href="/team/team.css?v=6">
+  <link rel="stylesheet" href="/team/team.css?v=7">
 </head>
 <body class="team-body">
   <!-- LOGIN -->
@@ -147,9 +147,14 @@
       <div class="chat">
         <div class="msgs" id="msgs" aria-live="polite"></div>
         <div class="rec-bar" id="rec-bar" hidden>
-          <button type="button" class="btn btn--ghost btn--sm" id="rec-cancel">Cancel</button>
-          <span class="rec-bar__dot"></span><span id="rec-time">0:00</span><span class="muted small">Recording…</span>
-          <button type="button" class="btn btn--gold btn--sm" id="rec-send">Send voice note</button>
+          <button type="button" class="rec-bar__trash" id="rec-cancel" aria-label="Delete recording" title="Delete">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <span class="rec-bar__dot"></span><span class="rec-bar__time" id="rec-time">0:00</span>
+          <span class="rec-bar__wave" id="rec-wave" aria-hidden="true"></span>
+          <button type="button" class="rec-bar__send" id="rec-send" aria-label="Send voice note" title="Send">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z" fill="currentColor"/></svg>
+          </button>
         </div>
         <form class="composer" id="composer">
           <label class="sr" for="msg">Message</label>
@@ -270,6 +275,6 @@
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="/team/team.js?v=6"></script>
+  <script type="module" src="/team/team.js?v=7"></script>
 </body>
 </html>
